@@ -181,7 +181,7 @@
   body.view3d #pitchBox{display:flex}
   #pitchBox small{font-size:11px;font-weight:800;line-height:1.15}
   #pitchVal{color:var(--ink)}
-  #pitchSlider{writing-mode:vertical-lr;direction:rtl;width:34px;height:112px;
+  #pitchSlider{writing-mode:vertical-lr;direction:rtl;width:34px;height:88px;
     margin:2px 0;accent-color:var(--sign);cursor:pointer;touch-action:none}
   /* map tools: 2D/3D + traffic signals, resume-follow pill */
   #mapTools{position:fixed;z-index:31;right:12px;top:50%;transform:translateY(-50%);
@@ -194,6 +194,8 @@
   .tool-btn svg{width:22px;height:22px}
   .tool-btn.on{background:var(--sign);border-color:var(--sign);color:#fff}
   .tool-btn.on b{color:#fff}
+  #orientBtn b{font-size:15px;white-space:nowrap}
+  #orientBtn svg{width:20px;height:20px}
   #signalBadge{font-size:10.5px;font-weight:800;line-height:1.15;white-space:nowrap}
   #signalBtn.err{background:#8c2b21;border-color:#8c2b21;color:#fff}
   #resumeBtn{position:fixed;z-index:31;left:50%;transform:translateX(-50%);
@@ -241,7 +243,7 @@
     #etaTime{font-size:20px}
     .tool-btn{width:54px;min-height:54px}
     #pitchBox{width:54px}
-    #pitchSlider{height:96px}
+    #pitchSlider{height:76px}
     #cameraAlert{left:10px;bottom:calc(210px + var(--bottom-pad))}
     #resumeBtn{bottom:calc(126px + var(--bottom-pad))}
     .nav-btn{width:48px;height:52px}
@@ -356,7 +358,8 @@
         <li><b>語音輸入：</b>點目的地右邊的麥克風說出地名。有些瀏覽器（例如 App 內建瀏覽器）不支援，會提示你改用打字。</li>
         <li><b>語音播報：</b>開始導航後會用中文唸出轉向指示，可用喇叭按鈕開關；第一次播報需要你先點過按鈕（瀏覽器規定）。</li>
         <li><b>地圖操作：</b>導航中可單指拖曳、雙指縮放／旋轉地圖。一滑動就會暫停自動跟隨，地圖不會被搶回去；點「回到目前位置」才會繼續跟隨你的位置。</li>
-        <li><b>2D／3D 視角：</b>導航畫面右側按鈕可切換。3D 是傾斜透視視角（預設較低、看得較遠），並讓行駛方向朝上；切到 3D 後右側會出現視角滑桿，可自己調高低。建築是否立體顯示取決於地圖資料，部分地區可能只有平面建築輪廓。</li>
+        <li><b>2D／3D 視角：</b>導航畫面右側按鈕可切換。3D 是傾斜透視視角（預設較低、看得較遠）；切到 3D 後右側會出現視角滑桿，可自己調高低。建築是否立體顯示取決於地圖資料，部分地區可能只有平面建築輪廓。</li>
+        <li><b>地圖朝向：</b>右側「地圖朝向」按鈕可切換「朝北」（地圖不旋轉、北邊朝上，箭頭指行駛方向）與「朝箭頭方向」（地圖跟著行駛方向旋轉，箭頭永遠朝上），2D 與 3D 都適用，選擇會記住。按鈕上的紅色指針指向北邊。手動拖曳地圖時仍會暫停跟隨，點「回到目前位置」後依所選朝向繼續跟隨。</li>
         <li><b>轉向與下交流道提醒：</b>依目前車速調整提前距離，速度越快越早提醒。下交流道／出口會在約 2 公里、1 公里、500 公尺與接近出口時各提醒一次（車速高時再提前）；一般轉向至少在 300 公尺與接近路口時各提醒一次，同一段不會重複播報。</li>
         <li><b>紅綠燈：</b>標示 OpenStreetMap 記錄的紅綠燈<b>位置</b>，可開關顯示；沒有即時燈號（現在是紅燈或綠燈）與倒數秒數資料，請依現場號誌行駛。查詢失敗或查不到時會顯示提示，不影響導航。</li>
         <li>開車時請勿操作手機，先設定好目的地再出發，或請乘客協助。</li>
@@ -391,6 +394,17 @@
   <div id="mapTools">
     <button class="tool-btn" id="viewBtn" aria-pressed="false" aria-label="切換 2D 或 3D 視角" title="2D／3D 視角切換">
       <b id="viewBtnLabel">3D</b><small>視角</small>
+    </button>
+    <button class="tool-btn" id="orientBtn" aria-pressed="false"
+      aria-label="地圖朝向：目前朝北，點按切換為朝箭頭方向" title="地圖朝向切換（朝北／朝箭頭方向）">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/>
+        <g id="compassNeedle">
+          <path d="M12 4.2 L14.4 12 L12 10.3 L9.6 12 Z" fill="#d92323"/>
+          <path d="M12 19.8 L9.6 12 L12 13.7 L14.4 12 Z" fill="currentColor" opacity=".55"/>
+        </g>
+      </svg>
+      <b id="orientBtnLabel">朝北</b><small>地圖朝向</small>
     </button>
     <div id="pitchBox">
       <small>視角低</small>
@@ -470,6 +484,7 @@ var S={
   limit:null, limitState:"idle", limitSeq:0, limitInflight:false,
   limitLastPos:null, limitLastTime:0, limitLastWarn:0,
   pitch3d:67, dragging:false, pausedThisGesture:false,
+  orientMode:null, compassKey:"", // null = not chosen yet (2D north-up, 3D heading-up)
   pendingPos:null, posRaf:0, puckRaf:0, lastUiAt:0, lastSpeedKmh:0,
   uiCache:{}, arrowKey:"", bannerKey:"", alertKey:"", puckKey:"",
   signalLayerKey:"", cameraLayerKey:"", limitPendingPos:null,
@@ -742,18 +757,23 @@ function attachMapInstance(map){
   ["dragend","zoomend","rotateend","pitchend"].forEach(function(ev){
     map.on(ev,function(){endGesture()});
   });
-  map.on("move",function(){schedulePuck()});
+  map.on("move",function(){
+    try{setCompassNeedle(map.getBearing()||0)}catch(e){}
+    schedulePuck();
+  });
   map.on("moveend",syncCameraFromMap);
   map.on("load",function(){
     applySignalLayer();applyCameraLayer();
     if(S.view3d)applyBuildingLayer();
   });
   syncCameraFromMap();
+  updateOrientBtn();
   applySignalLayer();applyCameraLayer();
   if(S.view3d)applyBuildingLayer();
   if(S.navigating&&S.follow&&S.lastNavPos)followMap(S.lastNavPos,true);
   else if(S.navigating&&S.view3d)
-    easeCameraKeepCenter(S.pitch3d,S.lastNavPos?(S.lastNavPos.heading||0):map.getBearing());
+    easeCameraKeepCenter(S.pitch3d,
+      desiredBearing(S.lastNavPos?(S.lastNavPos.heading||0):map.getBearing()));
 }
 function syncCameraFromMap(){
   if(!S.glMap)return;
@@ -840,6 +860,69 @@ function retryLayersWhenIdle(){
     applySignalLayer();applyCameraLayer();
   });
 }
+/* ----- map orientation: north-up vs heading-up -----
+   Independent of 2D/3D. Until the user picks one, the old defaults hold
+   (2D north-up, 3D heading-up); once picked, the choice applies to both
+   views and is remembered in localStorage. */
+var ORIENT_KEY="kai-che-dao-hang:orientMode";
+function loadOrientMode(){
+  try{
+    var v=window.localStorage.getItem(ORIENT_KEY);
+    if(v==="north"||v==="heading")S.orientMode=v;
+  }catch(e){}
+}
+function headingUp(){
+  return S.orientMode?S.orientMode==="heading":S.view3d;
+}
+function desiredBearing(heading){
+  return headingUp()?(heading||0):0;
+}
+function currentHeading(){
+  if(S.smoothHeading!=null)return S.smoothHeading;
+  if(S.lastNavPos)return S.lastNavPos.heading||0;
+  if(S.glMap)try{return S.glMap.getBearing()||0}catch(e){}
+  return 0;
+}
+function orientDesc(){
+  return headingUp()?"行駛方向朝上":"北邊朝上，箭頭指行駛方向";
+}
+function setCompassNeedle(bearing){
+  var key=String(Math.round(bearing||0));
+  if(S.compassKey===key)return;
+  S.compassKey=key;
+  var needle=$("compassNeedle");
+  if(needle)needle.setAttribute("transform","rotate("+(-(bearing||0))+" 12 12)");
+}
+function updateOrientBtn(){
+  var up=headingUp(),btn=$("orientBtn");
+  $("orientBtnLabel").textContent=up?"朝箭頭":"朝北";
+  btn.classList.toggle("on",up);
+  btn.setAttribute("aria-pressed",up?"true":"false");
+  btn.setAttribute("aria-label",up?
+    "地圖朝向：目前朝箭頭方向，點按切換為朝北":
+    "地圖朝向：目前朝北，點按切換為朝箭頭方向");
+  var bearing=0;
+  if(S.glMap)try{bearing=S.glMap.getBearing()||0}catch(e){}
+  else bearing=desiredBearing(currentHeading());
+  S.compassKey="";setCompassNeedle(bearing);
+}
+function setOrientMode(mode){
+  S.orientMode=mode;
+  try{window.localStorage.setItem(ORIENT_KEY,mode)}catch(e){}
+  updateOrientBtn();
+  var msg=mode==="heading"?
+    "地圖朝向：朝箭頭方向（地圖跟著行駛方向旋轉，箭頭朝上）":
+    "地圖朝向：朝北（地圖不旋轉，箭頭指行駛方向）";
+  if(S.navigating&&S.follow&&S.lastNavPos){
+    S.lastFollowCenter=null; // force the rotation even if barely moved
+    followMap(S.lastNavPos,true);
+  }else if(S.navigating&&!S.follow){
+    msg+="；點「回到目前位置」後套用"; // paused: never steal the map
+  }else if(S.navigating&&S.glMap){
+    easeCameraKeepCenter(S.view3d?S.pitch3d:0,desiredBearing(currentHeading()));
+  }
+  toast(msg,3800);
+}
 /* ----- 2D / 3D view ----- */
 function updateViewBtn(){
   $("viewBtnLabel").textContent=S.view3d?"2D":"3D";
@@ -853,15 +936,15 @@ function easeCameraKeepCenter(pitch,bearing){
   try{S.glMap.easeTo({pitch:pitch,bearing:bearing,duration:700,essential:true})}catch(e){}
 }
 function setView3d(on){
-  S.view3d=on;updateViewBtn();
+  S.view3d=on;updateViewBtn();updateOrientBtn();
   document.body.classList.toggle("view3d",on);
   if(on){
     if(!S.glMap)acquireMapInstance(S.mountSeq);
     if(S.glMap){
       applyBuildingLayer();
       if(S.navigating&&S.follow&&S.lastNavPos)followMap(S.lastNavPos,true);
-      else easeCameraKeepCenter(S.pitch3d,S.lastNavPos?(S.lastNavPos.heading||0):S.glMap.getBearing());
-      toast("3D 視角：傾斜透視，行駛方向朝上；右側滑桿可調視角高低",3600);
+      else easeCameraKeepCenter(S.pitch3d,desiredBearing(currentHeading()));
+      toast("3D 視角：傾斜透視，"+orientDesc()+"；右側滑桿可調視角高低",3600);
     }else{
       toast("正在載入地圖，3D 視角稍後套用…",3200);
       setTimeout(function(){
@@ -869,9 +952,9 @@ function setView3d(on){
         if(S.glMap){
           applyBuildingLayer();
           if(S.navigating&&S.follow&&S.lastNavPos)followMap(S.lastNavPos,true);
-          toast("3D 視角：傾斜透視，行駛方向朝上；右側滑桿可調視角高低",3600);
+          toast("3D 視角：傾斜透視，"+orientDesc()+"；右側滑桿可調視角高低",3600);
         }else{
-          S.view3d=false;updateViewBtn();
+          S.view3d=false;updateViewBtn();updateOrientBtn();
           document.body.classList.remove("view3d");
           toast("此瀏覽器環境不支援 3D 傾斜，已維持 2D 視角",4400);
         }
@@ -881,9 +964,9 @@ function setView3d(on){
     hideBuildingLayer();
     if(S.glMap){
       if(S.navigating&&S.follow&&S.lastNavPos)followMap(S.lastNavPos,true);
-      else easeCameraKeepCenter(0,0);
+      else easeCameraKeepCenter(0,desiredBearing(currentHeading()));
     }
-    toast("2D 視角：北邊朝上",2600);
+    toast("2D 視角："+orientDesc(),2600);
   }
 }
 /* 3D buildings: only when the basemap style carries building footprints and
@@ -2105,7 +2188,9 @@ function placePuck(pos){
   if(S.glMap){
     try{
       var pt=S.glMap.project([pos.lng,pos.lat]);
-      x=pt.x;y=pt.y;rot-=(S.glMap.getBearing()||0);
+      var mapBearing=S.glMap.getBearing()||0;
+      x=pt.x;y=pt.y;rot-=mapBearing;
+      setCompassNeedle(mapBearing);
     }catch(e){if(S.puckKey!=="off"){S.puckKey="off";puck.style.display="none"}return null}
   }else if(S.mapCenter){
     var a=mercator(pos,S.mapZoom),b=mercator(S.mapCenter,S.mapZoom);
@@ -2147,7 +2232,7 @@ function followMap(pos,force){
     var viewHm=(window.innerHeight/(512*Math.pow(2,zoom)))*40075016*Math.cos(pos.lat*Math.PI/180);
     var ahead=(S.simulating||kmh>4)?viewHm*(S.view3d?0.26:0.14):0;
     var center=ahead>10?destPoint(pos,heading,ahead):pos;
-    var bearing=S.view3d?heading:0;
+    var bearing=desiredBearing(heading);
     if(!force&&S.lastFollowCenter){
       var movedC=hav(S.lastFollowCenter,center);
       var dB=Math.abs(((bearing-S.lastFollowBearing+540)%360)-180);
@@ -2293,7 +2378,7 @@ function enterNav(simulate){
   document.body.classList.toggle("simulating",S.simulating);
   document.body.classList.remove("paused");
   $("followBtn").classList.add("on");
-  updateViewBtn();updateSignalButtons();updateCameraButtons();
+  updateViewBtn();updateOrientBtn();updateSignalButtons();updateCameraButtons();
   resetSpeedLimit();
   S.cameraAnnounced={};
   S.alertKey="";$("cameraAlert").style.display="none";
@@ -2411,6 +2496,7 @@ $("voiceBtn").onclick=function(){
 $("followBtn").onclick=function(){setFollow(!S.follow,true)};
 $("resumeBtn").onclick=function(){setFollow(true,true)};
 $("viewBtn").onclick=function(){setView3d(!S.view3d)};
+$("orientBtn").onclick=function(){setOrientMode(headingUp()?"north":"heading")};
 (function pitchSlider(){
   var slider=$("pitchSlider");
   slider.value=S.pitch3d;
@@ -2426,8 +2512,7 @@ $("viewBtn").onclick=function(){setView3d(!S.view3d)};
   slider.addEventListener("change",function(){
     // recenter with the look-ahead offset for the new viewpoint height
     if(S.navigating&&S.follow&&S.lastNavPos){S.lastFollowCenter=null;followMap(S.lastNavPos,true)}
-    else if(S.glMap)easeCameraKeepCenter(S.pitch3d,
-      S.lastNavPos?(S.lastNavPos.heading||0):S.glMap.getBearing());
+    else if(S.glMap)easeCameraKeepCenter(S.pitch3d,desiredBearing(currentHeading()));
     toast("3D 視角 "+S.pitch3d+"°"+(S.pitch3d>=65?"（較低、看得較遠）":""),2400);
   });
 })();
@@ -2559,9 +2644,10 @@ if("speechSynthesis" in window){
 }else populateVoices();
 
 /* initial map: Taipei */
+loadOrientMode();
 mountMap({lat:25.0478,lng:121.5319},12,[],null,0);
 gpsPill();
-updateViewBtn();updateSignalButtons();
+updateViewBtn();updateOrientBtn();updateSignalButtons();
 if(!("SpeechRecognition" in window)&&!("webkitSpeechRecognition" in window)){
   $("micBtn").style.opacity=".45";
   $("micBtn").title="此瀏覽器不支援語音輸入";
