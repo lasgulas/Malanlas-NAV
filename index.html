@@ -318,7 +318,10 @@
 
     <div class="signal-row">
       <button type="button" class="chip toggle" id="signalTogglePanel" aria-pressed="true">紅綠燈位置：開</button>
-      <p id="signalStatus">規劃路線後會查詢沿途紅綠燈位置。僅顯示位置，沒有即時燈號（紅燈／綠燈）或倒數秒數。</p>
+      <div style="flex:1;min-width:0">
+        <p id="signalStatus">規劃路線後先查詢前方約 1 公里路線上的紅綠燈並顯示，再背景分段補齊更遠路段。僅顯示位置，沒有即時燈號（紅燈／綠燈）或倒數秒數。</p>
+        <button type="button" class="chip" id="signalRetryBtn" style="display:none;margin-top:8px;font-weight:800">重新查詢紅綠燈</button>
+      </div>
     </div>
 
     <div class="signal-row">
@@ -361,7 +364,7 @@
         <li><b>2D／3D 視角：</b>導航畫面右側按鈕可切換。3D 是傾斜透視視角（預設較低、看得較遠）；切到 3D 後右側會出現視角滑桿，可自己調高低。建築是否立體顯示取決於地圖資料，部分地區可能只有平面建築輪廓。</li>
         <li><b>地圖朝向：</b>右側「地圖朝向」按鈕可切換「朝北」（地圖不旋轉、北邊朝上，箭頭指行駛方向）與「朝箭頭方向」（地圖跟著行駛方向旋轉，箭頭永遠朝上），2D 與 3D 都適用，選擇會記住。按鈕上的紅色指針指向北邊。手動拖曳地圖時仍會暫停跟隨，點「回到目前位置」後依所選朝向繼續跟隨。</li>
         <li><b>轉向與下交流道提醒：</b>依目前車速調整提前距離，速度越快越早提醒。下交流道／出口會在約 2 公里、1 公里、500 公尺與接近出口時各提醒一次（車速高時再提前）；一般轉向至少在 300 公尺與接近路口時各提醒一次，同一段不會重複播報。</li>
-        <li><b>紅綠燈：</b>標示 OpenStreetMap 記錄的紅綠燈<b>位置</b>，可開關顯示；沒有即時燈號（現在是紅燈或綠燈）與倒數秒數資料，請依現場號誌行駛。查詢失敗或查不到時會顯示提示，不影響導航。</li>
+        <li><b>紅綠燈：</b>標示 OpenStreetMap 記錄的、位於路線上的紅綠燈<b>位置</b>（只顯示路線走廊內的，旁邊巷道與平行道路的不顯示），可開關顯示；沒有即時燈號（現在是紅燈或綠燈）與倒數秒數資料，請依現場號誌行駛。查詢先查前方約 1 公里並立即顯示，再背景分段補齊，導航移動時滾動更新；同一路線重開會先顯示快取再背景更新。查詢逾時或失敗會顯示原因並可點「重新查詢紅綠燈」重試，不影響導航。</li>
         <li>開車時請勿操作手機，先設定好目的地再出發，或請乘客協助。</li>
       </ul>
     </details>
@@ -476,8 +479,8 @@ var S={
   glMap:null, mountSeq:0, view3d:false, smoothHeading:null, lastNavPos:null,
   userPointers:{}, userTouching:false, lastDoneShown:-1, buildingsLayerId:null,
   showSignals:true, signals:[], signalsFor:"", signalsState:"idle", signalSeq:0,
-  signalsLoadingKey:"", signalsWantToast:false, signalsAutoRetriedFor:"",
-  signalsRetryTimer:null, signalsError:"",
+  signalsWantToast:false, signalsRetryTimer:null, signalsError:"",
+  signalsVersion:0, sigSegs:null, sigTicker:null, sigRollAt:0,
   showCameras:true, cameras:[], camerasFor:"", camerasState:"idle", cameraSeq:0,
   camerasLoadingKey:"",
   cameraAnnounced:{},
@@ -1020,9 +1023,11 @@ function routeKey(route){
 function signalStatusText(msg){$("signalStatus").textContent=msg}
 function signalBadgeText(){
   if(!S.showSignals)return "已關閉";
-  if(S.signalsState==="loading")return "查詢中…";
+  if(S.signalsState==="loading")
+    return S.signals.length?"已載入 "+S.signals.length+" 處":"查詢中…";
   if(S.signalsState==="done")return "已載入 "+S.signals.length+" 處";
-  if(S.signalsState==="error")return "查詢失敗";
+  if(S.signalsState==="partial")return "部分 "+S.signals.length+" 處";
+  if(S.signalsState==="error")return "失敗·重試";
   return S.route?"待查詢":"規劃後查詢";
 }
 function updateSignalButtons(){
@@ -1034,12 +1039,19 @@ function updateSignalButtons(){
   var panel=$("signalTogglePanel");
   panel.textContent="紅綠燈位置："+(S.showSignals?"開":"關");
   panel.setAttribute("aria-pressed",S.showSignals?"true":"false");
+  var retry=$("signalRetryBtn");
+  if(retry)retry.style.display=
+    (S.showSignals&&S.route&&
+     (S.signalsState==="error"||S.signalsState==="partial"))?"inline-block":"none";
 }
 /* Overpass mirrors are frequently at capacity (HTTP 502/429), time out, or
    answer HTTP 200 with an XML error page while their database updates.
-   Validate the payload instead of trusting the status code, hedge across
-   mirrors (staggered starts, first good answer wins) for the route
-   overlays, and retry one more round before giving up. */
+   Validate the payload instead of trusting the status code. Hedged calls
+   race ALL mirrors at once (first good answer wins, the rest are aborted)
+   with a hard per-endpoint cap, and there is no automatic second round:
+   the caller decides about retries, so the UI never sits in "查詢中"
+   for tens of seconds. Short queries use GET (cacheable, and some
+   mirrors answer GET while their POST path is broken). */
 function overpassErrorText(e){
   var m=e&&e.message?String(e.message):"";
   if(/abort|timeout/i.test(m)||(e&&e.name==="AbortError"))return "連線逾時";
@@ -1049,17 +1061,35 @@ function overpassErrorText(e){
   if(/format|JSON|elements/i.test(m))return "伺服器回傳格式錯誤";
   return "網路連線失敗";
 }
+var OVERPASS_ENDPOINTS=["https://overpass-api.de/api/interpreter",
+               "https://lz4.overpass-api.de/api/interpreter",
+               "https://overpass.private.coffee/api/interpreter",
+               "https://overpass.kumi.systems/api/interpreter",
+               "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+               "https://maps.vk.com/osm/tools/overpass/api/interpreter"];
+var lastOverpassOk="";
 function overpass(query,timeoutMs,hedge){
-  var endpoints=["https://overpass-api.de/api/interpreter",
-                 "https://overpass.private.coffee/api/interpreter",
-                 "https://overpass.kumi.systems/api/interpreter",
-                 "https://maps.vk.com/osm/tools/overpass/api/interpreter"];
-  var perTry=timeoutMs||15000;
-  function attempt(url,ctl){
-    var timer=setTimeout(function(){try{ctl.abort()}catch(e){}},perTry);
-    return fetch(url,{method:"POST",
-      headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
-      body:"data="+encodeURIComponent(query),signal:ctl.signal}).then(function(r){
+  var perTry=timeoutMs||9000;
+  var order=OVERPASS_ENDPOINTS.slice();
+  if(lastOverpassOk){
+    var li=order.indexOf(lastOverpassOk);
+    if(li>0){order.splice(li,1);order.unshift(lastOverpassOk)}
+  }
+  function attempt(url){
+    var ctl=("AbortController" in window)?new AbortController():null;
+    var timedOut=false;
+    var timer=setTimeout(function(){
+      timedOut=true;if(ctl)try{ctl.abort()}catch(e){}
+    },perTry);
+    var useGet=query.length<=1600;
+    var opts={method:useGet?"GET":"POST"};
+    if(!useGet){
+      opts.headers={"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"};
+      opts.body="data="+encodeURIComponent(query);
+    }
+    if(ctl)opts.signal=ctl.signal;
+    var promise=fetch(useGet?url+"?data="+encodeURIComponent(query):url,opts)
+    .then(function(r){
       return r.text().then(function(text){
         clearTimeout(timer);
         if(!r.ok)throw new Error("HTTP "+r.status);
@@ -1068,155 +1098,530 @@ function overpass(query,timeoutMs,hedge){
         if(!data||!Array.isArray(data.elements))throw new Error("bad format: no elements");
         if(data.remark&&/error/i.test(data.remark)&&!data.elements.length)
           throw new Error("bad format: "+data.remark);
+        lastOverpassOk=url;
         return data;
       });
-    },function(e){clearTimeout(timer);throw e});
+    }).catch(function(e){
+      clearTimeout(timer);
+      if(timedOut)throw new Error("timeout");
+      throw e;
+    });
+    return {promise:promise,abort:function(){
+      clearTimeout(timer);if(ctl)try{ctl.abort()}catch(e){}
+    }};
   }
+  if(hedge){
+    return new Promise(function(resolve,reject){
+      var attempts=order.map(attempt),failed=0,errs=[],done=false;
+      attempts.forEach(function(a){
+        a.promise.then(function(data){
+          if(done)return;done=true;
+          attempts.forEach(function(o){if(o!==a)o.abort()});
+          resolve(data);
+        },function(e){
+          if(done)return;failed++;errs.push(e);
+          if(failed>=attempts.length){
+            done=true;
+            /* report the most informative failure, not an abort */
+            errs.sort(function(x,y){
+              function score(e){
+                var m=e&&e.message?String(e.message):"";
+                if(/HTTP/.test(m))return 0;
+                if(/timeout/i.test(m))return 1;
+                if(/format/i.test(m))return 2;
+                return 3;
+              }
+              return score(x)-score(y);
+            });
+            reject(errs[0]||new Error("network"));
+          }
+        });
+      });
+    });
+  }
+  /* sequential (speed-limit lookups): last good mirror first, capped tries */
+  perTry=Math.min(perTry,6000);
+  var seqOrder=order.slice(0,4);
   function sequential(i){
-    var ctl=new AbortController();
-    return attempt(endpoints[i],ctl).catch(function(e){
-      if(i+1<endpoints.length)return sequential(i+1);
+    return attempt(seqOrder[i]).promise.catch(function(e){
+      if(i+1<seqOrder.length)return sequential(i+1);
       throw e;
     });
   }
-  function hedgedRound(order){
-    return new Promise(function(resolve,reject){
-      var ctls=[],timers=[],started=0,failed=0,lastErr=null,done=false;
-      function launch(idx){
-        if(done)return;
-        started++;
-        var ctl=new AbortController();ctls.push(ctl);
-        attempt(endpoints[order[idx]],ctl).then(function(data){
-          if(done)return;done=true;
-          timers.forEach(clearTimeout);
-          ctls.forEach(function(c){if(c!==ctl)try{c.abort()}catch(e){}});
-          resolve(data);
-        },function(e){
-          if(done)return;
-          lastErr=e;failed++;
-          if(failed>=order.length){done=true;timers.forEach(clearTimeout);reject(lastErr)}
-          else if(started<order.length&&failed>=started){
-            /* every started attempt already failed: start the next mirror
-               immediately instead of waiting out the stagger delay */
-            timers.forEach(clearTimeout);timers=[];
-            launch(started);
-          }
-        });
-      }
-      launch(0);
-      for(var ti=1;ti<order.length;ti++)(function(idx){
-        timers.push(setTimeout(function(){if(started<=idx)launch(idx)},idx*2500));
-      })(ti);
-    });
+  return sequential(0);
+}
+
+/* ----- traffic signals: 1 km ahead first, then background fill -----
+   The route is split into 1 km segments. The segment(s) covering the
+   next ~1 km from the current position are queried first and shown as
+   soon as they land; further segments (up to ~10 km ahead) fill in one
+   by one in the background, and while navigating the window rolls
+   forward with progress. Only nodes within ~45 m of the route line are
+   kept, so signals on side streets / parallel roads are not shown.
+   Results are cached in localStorage: reopening the same (or a nearby)
+   route shows the cache immediately, then refreshes in the background.
+   Every segment query races all mirrors with a 9 s cap, so a failure
+   is reported within seconds with a reason and a retry button. */
+var SIG_SEG=1000,SIG_WINDOW=10000,SIG_CORRIDOR=45,SIG_CACHE_KEY="navSignalsCacheV1";
+function sigSegCount(route){return Math.max(1,Math.ceil(route.total/SIG_SEG))}
+function sigCurrentAlong(route){
+  if(S.navigating)return Math.max(0,Math.min(route.total,S.progress||0));
+  if(S.gps){
+    var p=projectOnRoute(route,S.gps);
+    if(p.dist<250)return p.along;
   }
-  if(!hedge)return sequential(0);
-  return hedgedRound([0,1,2,3]).catch(function(firstErr){
-    return new Promise(function(resolve){setTimeout(resolve,3500)}).then(function(){
-      return hedgedRound([1,3,2,0]);
-    }).catch(function(){throw firstErr});
+  return 0;
+}
+function sigCacheLoad(){
+  try{
+    var raw=window.localStorage.getItem(SIG_CACHE_KEY);
+    if(!raw)return [];
+    var arr=JSON.parse(raw);
+    if(!Array.isArray(arr))return [];
+    var cutoff=Date.now()-45*24*3600*1000;
+    return arr.filter(function(en){
+      return en&&en.ts>cutoff&&Array.isArray(en.signals)&&en.a&&en.b;
+    });
+  }catch(e){return []}
+}
+function sigCacheFind(route,key){
+  var arr=sigCacheLoad(),i,en;
+  for(i=0;i<arr.length;i++)if(arr[i].key===key)return arr[i];
+  var a=route.pts[0],b=route.pts[route.pts.length-1];
+  for(i=0;i<arr.length;i++){
+    en=arr[i];
+    if(hav(a,{lat:en.a[0],lng:en.a[1]})<600&&
+       hav(b,{lat:en.b[0],lng:en.b[1]})<600&&
+       en.total>route.total*0.8&&en.total<route.total*1.25)return en;
+  }
+  return null;
+}
+function sigCacheSave(){
+  var st=S.sigSegs;if(!st)return;
+  if(!S.signals.length&&!Object.keys(st.done).length)return;
+  try{
+    var route=st.route,a=route.pts[0],b=route.pts[route.pts.length-1];
+    var entry={key:st.key,a:[a.lat,a.lng],b:[b.lat,b.lng],
+      total:Math.round(route.total),ts:Date.now(),
+      segs:Object.keys(st.done).map(Number),
+      signals:S.signals.slice(0,900).map(function(sg){
+        return [Math.round(sg.lat*1e5)/1e5,Math.round(sg.lng*1e5)/1e5];
+      })};
+    var arr=sigCacheLoad().filter(function(en){return en.key!==st.key});
+    arr.unshift(entry);
+    arr=arr.slice(0,6);
+    try{
+      window.localStorage.setItem(SIG_CACHE_KEY,JSON.stringify(arr));
+    }catch(e){
+      /* quota: keep only the newest route and retry once */
+      window.localStorage.setItem(SIG_CACHE_KEY,JSON.stringify([entry]));
+    }
+  }catch(e){}
+}
+function sigWindowSegs(st){
+  var first=Math.floor(st.windowStart/SIG_SEG);
+  var last=Math.min(st.segCount-1,Math.floor(Math.max(st.windowStart,st.windowEnd-1)/SIG_SEG));
+  var out=[];for(var i=first;i<=last;i++)out.push(i);
+  return out;
+}
+function sigEnqueue(st,idx,front,force){
+  if(idx<0||idx>=st.segCount)return;
+  if(st.done[idx]&&!force)return;
+  for(var i=0;i<st.queue.length;i++)
+    if(st.queue[i].idx===idx){if(force)st.queue[i].force=true;return}
+  var item={idx:idx,force:!!force};
+  if(front)st.queue.unshift(item);else st.queue.push(item);
+}
+function sigEnqueueAhead(st,fromAlong,forcePriority){
+  var startSeg=Math.floor(fromAlong/SIG_SEG);
+  var prioLast=Math.min(st.segCount-1,
+    Math.floor(Math.min(st.route.total-1,fromAlong+SIG_SEG-1)/SIG_SEG));
+  var i;
+  /* priority: segment(s) covering the next ~1 km, in order */
+  var prio=[];
+  for(i=startSeg;i<=prioLast;i++)prio.push(i);
+  st.priority=prio;
+  prio.forEach(function(idx){sigEnqueue(st,idx,false,forcePriority)});
+  /* background: ascending ahead up to the window end */
+  var lastSeg=Math.min(st.segCount-1,
+    Math.floor(Math.max(fromAlong,st.windowEnd-1)/SIG_SEG));
+  for(i=prioLast+1;i<=lastSeg;i++)sigEnqueue(st,i,false,false);
+  /* one segment behind, last */
+  if(startSeg>0)sigEnqueue(st,startSeg-1,false,false);
+}
+function sigPrioritySettled(st){
+  return st.priority.every(function(idx){
+    return st.done[idx]||st.failed[idx];
   });
 }
-function fetchSignals(route,quiet){
-  if(!route)return;
-  var key=routeKey(route);
-  if(S.signalsFor===key&&S.signalsState==="done"){applySignalLayer();updateSignalButtons();return}
-  if(S.signalsState==="loading"&&S.signalsLoadingKey===key){
-    /* same route already being queried (e.g. planning -> start navigation):
-       join it instead of restarting and throwing away the progress */
-    if(S.navigating)S.signalsWantToast=true;
-    updateSignalButtons();
-    return;
+function sigResolvePriority(st){
+  if(st.prioritySettled)return;
+  st.prioritySettled=true;
+  sigStopTicker();
+  if(st.resolvePriority)st.resolvePriority();
+}
+function sigStartTicker(st){
+  sigStopTicker();
+  S.sigTicker=setInterval(function(){
+    if(S.sigSegs!==st||st.prioritySettled||S.signals.length){sigStopTicker();return}
+    var secs=Math.round((Date.now()-st.startedAt)/1000);
+    signalStatusText("查詢前方約 1 公里路線上的紅綠燈中…已等 "+secs+
+      " 秒（逾時會顯示原因並可重試，不會無限等待）。僅顯示位置，沒有即時燈號或倒數秒數。");
+  },1000);
+}
+function sigStopTicker(){
+  if(S.sigTicker){clearInterval(S.sigTicker);S.sigTicker=null}
+}
+/* Last resort for the priority segment when every Overpass mirror is
+   down: OSM's own map API for the same corridor bbox, in 250 m slices
+   (nearest first, ~12 s overall cap, partial results still used).
+   Returns the same {elements:[...]} shape as Overpass. */
+function osmApiFallback(st,idx,segStart,segEnd){
+  var route=st.route,started=Date.now(),collected=[],seen={};
+  var slices=[];
+  for(var d=segStart;d<segEnd;d+=250)slices.push([d,Math.min(segEnd,d+250)]);
+  if(!slices.length)slices.push([segStart,segEnd]);
+  function oneSlice(i){
+    if(i>=slices.length||Date.now()-started>10000)
+      return Promise.resolve({elements:collected});
+    var from=Math.max(0,slices[i][0]-60),to=Math.min(route.total,slices[i][1]+60);
+    var minLa=90,maxLa=-90,minLo=180,maxLo=-180,dd,p;
+    for(dd=from;dd<=to;dd+=40){
+      p=pointAt(route,dd);
+      minLa=Math.min(minLa,p.lat);maxLa=Math.max(maxLa,p.lat);
+      minLo=Math.min(minLo,p.lng);maxLo=Math.max(maxLo,p.lng);
+    }
+    var padLa=0.00065;
+    var padLo=padLa/Math.max(0.3,Math.cos((minLa+maxLa)/2*Math.PI/180));
+    var bbox=(minLo-padLo).toFixed(6)+","+(minLa-padLa).toFixed(6)+","+
+      (maxLo+padLo).toFixed(6)+","+(maxLa+padLa).toFixed(6);
+    var ctl=("AbortController" in window)?new AbortController():null;
+    var remain=Math.max(1000,10000-(Date.now()-started));
+    var timer=ctl?setTimeout(function(){try{ctl.abort()}catch(e){}},
+      Math.min(10000,remain)):null;
+    var opts={};if(ctl)opts.signal=ctl.signal;
+    return fetch("https://api.openstreetmap.org/api/0.6/map?bbox="+bbox,opts)
+    .then(function(r){
+      if(timer)clearTimeout(timer);
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      return r.text();
+    }).then(function(text){
+      var doc=new DOMParser().parseFromString(text,"text/xml");
+      var nodes=doc.getElementsByTagName("node");
+      for(var n=0;n<nodes.length;n++){
+        var el=nodes[n],id=el.getAttribute("id");
+        if(seen[id])continue;
+        var tags=el.getElementsByTagName("tag"),isSignal=false;
+        for(var t=0;t<tags.length;t++){
+          var k=tags[t].getAttribute("k"),v=tags[t].getAttribute("v");
+          if((k==="highway"&&v==="traffic_signals")||
+             (k==="crossing"&&v==="traffic_signals")||
+             (k==="crossing:signals"&&v==="yes")){isSignal=true;break}
+        }
+        if(!isSignal)continue;
+        seen[id]=1;
+        collected.push({type:"node",id:id,
+          lat:parseFloat(el.getAttribute("lat")),
+          lon:parseFloat(el.getAttribute("lon"))});
+      }
+      return oneSlice(i+1);
+    }).catch(function(e){
+      if(timer)clearTimeout(timer);
+      if(Date.now()-started<=10000&&(collected.length||i+1<slices.length))
+        return oneSlice(i+1);
+      if(collected.length)return {elements:collected};
+      throw e;
+    });
   }
-  var seq=++S.signalSeq;
-  S.signalsState="loading";S.signalsLoadingKey=key;S.signalsError="";
-  S.signalsWantToast=!quiet;
-  if(S.signalsRetryTimer){clearTimeout(S.signalsRetryTimer);S.signalsRetryTimer=null}
-  signalStatusText("查詢沿途紅綠燈位置中…（僅位置，沒有即時燈號或倒數秒數）");
-  updateSignalButtons();
-  // Short routes: one bounding-box query. Long routes: sampled around()
-  // queries along the line so the response stays small. Either way the
-  // results are filtered to nodes near the route below. Besides
-  // highway=traffic_signals, signalised pedestrian crossings are included
-  // (some intersections are only recorded that way) and merged by proximity.
+  return oneSlice(0).then(function(res){
+    if(!res.elements.length&&Date.now()-started>10000)
+      throw new Error("timeout");
+    return res;
+  });
+}
+function sigFetchSegment(st,idx){
+  var route=st.route;
+  var segStart=idx*SIG_SEG,segEnd=Math.min(route.total,segStart+SIG_SEG);
+  var from=Math.max(0,segStart-60),to=Math.min(route.total,segEnd+60);
+  var minLa=90,maxLa=-90,minLo=180,maxLo=-180,d,p;
+  for(d=from;d<=to;d+=40){
+    p=pointAt(route,d);
+    minLa=Math.min(minLa,p.lat);maxLa=Math.max(maxLa,p.lat);
+    minLo=Math.min(minLo,p.lng);maxLo=Math.max(maxLo,p.lng);
+  }
+  p=pointAt(route,to);
+  minLa=Math.min(minLa,p.lat);maxLa=Math.max(maxLa,p.lat);
+  minLo=Math.min(minLo,p.lng);maxLo=Math.max(maxLo,p.lng);
+  var padLa=0.00065; /* ~72 m */
+  var padLo=padLa/Math.max(0.3,Math.cos((minLa+maxLa)/2*Math.PI/180));
+  var bb="("+(minLa-padLa).toFixed(6)+","+(minLo-padLo).toFixed(6)+","+
+    (maxLa+padLa).toFixed(6)+","+(maxLo+padLo).toFixed(6)+")";
   var sels=['node["highway"="traffic_signals"]',
             'node["crossing"="traffic_signals"]',
             'node["crossing:signals"="yes"]'];
-  var minLa=90,maxLa=-90,minLo=180,maxLo=-180;
-  route.pts.forEach(function(pt){
-    minLa=Math.min(minLa,pt.lat);maxLa=Math.max(maxLa,pt.lat);
-    minLo=Math.min(minLo,pt.lng);maxLo=Math.max(maxLo,pt.lng);
-  });
-  var query;
-  if(maxLa-minLa<0.09&&maxLo-minLo<0.09){
-    var pad=0.0015;
-    var bb="("+(minLa-pad).toFixed(6)+","+(minLo-pad).toFixed(6)+","+
-      (maxLa+pad).toFixed(6)+","+(maxLo+pad).toFixed(6)+")";
-    query="[out:json][timeout:15];("+sels.map(function(sel){return sel+bb+";"}).join("")+
-      ");out skel;";
-  }else{
-    var spacing=Math.max(700,Math.min(2500,route.total/40));
-    var radius=Math.round(spacing*0.62+100);
-    var parts=[],d,p;
-    function around(pt){
-      var ar="(around:"+radius+","+pt.lat.toFixed(6)+","+pt.lng.toFixed(6)+")";
-      sels.forEach(function(sel){parts.push(sel+ar+";")});
-    }
-    for(d=0;d<route.total;d+=spacing)around(pointAt(route,d));
-    around(pointAt(route,route.total));
-    query="[out:json][timeout:15];("+parts.join("")+");out skel;";
-  }
-  overpass(query,15000,true).then(function(data){
-    if(seq!==S.signalSeq)return;
-    S.signalsLoadingKey="";
+  var query="[out:json][timeout:8];("+
+    sels.map(function(sel){return sel+bb+";"}).join("")+");out skel;";
+  return overpass(query,8000,true).catch(function(e){
+    if(st.priority.indexOf(idx)<0)throw e;
+    return osmApiFallback(st,idx,segStart,segEnd).catch(function(){throw e});
+  }).then(function(data){
+    if(S.sigSegs!==st)return 0;
     var seen={},list=[];
     (data.elements||[]).forEach(function(el){
       if(el.type!=="node"||seen[el.id]||el.lat==null||el.lon==null)return;
       seen[el.id]=1;
       var pos={lat:el.lat,lng:el.lon};
       var proj=projectOnRoute(route,pos);
-      if(proj.dist<=100)list.push({lat:pos.lat,lng:pos.lng,along:proj.along});
+      /* strict corridor: on this route only, not side/parallel streets */
+      if(proj.dist<=SIG_CORRIDOR&&
+         proj.along>=segStart-120&&proj.along<=segEnd+120)
+        list.push({lat:pos.lat,lng:pos.lng,along:proj.along,seg:idx});
     });
-    list.sort(function(a,b){return a.along-b.along});
+    var last=idx>=st.segCount-1;
+    S.signals=S.signals.filter(function(sg){
+      if(sg.seg===idx)return false;
+      if(sg.along>=segStart&&(sg.along<segEnd||(last&&sg.along<=segEnd)))return false;
+      return true;
+    }).concat(list);
+    S.signals.sort(function(x,y){return x.along-y.along});
     /* merge nodes of the same intersection (approach + crossing nodes) */
     var merged=[];
-    list.forEach(function(sg){
+    S.signals.forEach(function(sg){
       for(var i=merged.length-1;i>=0&&sg.along-merged[i].along<40;i--)
         if(hav(merged[i],sg)<25)return;
       merged.push(sg);
     });
-    S.signals=merged.slice(0,600);
-    S.signalsFor=key;S.signalsState="done";S.signalsAutoRetriedFor="";
-    signalStatusText(S.signals.length?
-      "已載入 "+S.signals.length+" 個紅綠燈位置（沿途路口，僅位置，沒有即時燈號或倒數秒數，請依現場號誌行駛）。放大地圖或開始導航即可看到標記。":
-      "沿途查不到紅綠燈位置資料（OpenStreetMap 可能尚未記錄），不影響導航。");
-    if(S.navigating&&S.signalsWantToast)
+    S.signals=merged.slice(0,900);
+    S.signalsVersion++;
+    return list.length;
+  });
+}
+function sigProgressStatus(st){
+  var doneCount=Object.keys(st.done).length;
+  signalStatusText("已顯示 "+S.signals.length+
+    " 處紅綠燈（前方約 1 公里優先，路線走廊內）。背景補齊中（已完成 "+
+    doneCount+" 段）…僅顯示位置，沒有即時燈號或倒數秒數。");
+}
+function sigAfterSegment(st,idx){
+  sigCacheSave();
+  applySignalLayer();
+  if(sigPrioritySettled(st)){
+    sigResolvePriority(st);
+    if(S.navigating&&S.signalsWantToast&&!st.toasted){
+      st.toasted=true;
       toast(S.signals.length?
-        "已載入 "+S.signals.length+" 個紅綠燈（僅位置，無即時燈號）":
-        "沿途查不到紅綠燈資料，不影響導航",3800);
-    updateSignalButtons();
-    applySignalLayer();
-  }).catch(function(e){
-    if(seq!==S.signalSeq)return;
-    S.signalsLoadingKey="";
-    S.signalsState="error";S.signals=[];S.signalsFor="";
-    S.signalsError=overpassErrorText(e);
-    var willRetry=S.signalsAutoRetriedFor!==key;
-    signalStatusText("紅綠燈查詢失敗（"+S.signalsError+"），不影響導航。"+
-      (willRetry?"約 30 秒後會自動重試一次；":"")+
-      "也可關閉再開啟「紅綠燈位置」立即重試。僅顯示位置、沒有即時燈號。");
-    if(S.navigating)
+        "前方紅綠燈已載入 "+S.signals.length+" 處（僅位置，無即時燈號）":
+        "前方約 1 公里查不到紅綠燈資料，不影響導航",3800);
+    }
+  }
+  if(st.queue.length)sigProgressStatus(st);
+  updateSignalButtons();
+}
+function sigScheduleAutoRetry(st){
+  if(st.autoRetried)return;
+  if(S.signalsRetryTimer)clearTimeout(S.signalsRetryTimer);
+  S.signalsRetryTimer=setTimeout(function(){
+    S.signalsRetryTimer=null;
+    if(S.sigSegs===st&&S.showSignals&&
+       (S.signalsState==="error"||S.signalsState==="partial")){
+      st.autoRetried=true;
+      retrySignals();
+    }
+  },25000);
+}
+function sigFinishQueue(st){
+  if(S.sigSegs!==st||st.running)return;
+  sigStopTicker();
+  sigResolvePriority(st);
+  var win=sigWindowSegs(st);
+  var incomplete=win.filter(function(idx){return !st.done[idx]});
+  var failedIdx=Object.keys(st.failed).map(Number);
+  var reason=failedIdx.length?st.failed[failedIdx[0]]:"";
+  var moreRoute=st.windowEnd<st.route.total-10;
+  if(!incomplete.length){
+    S.signalsState="done";S.signalsError="";
+    signalStatusText(S.signals.length?
+      "已載入 "+S.signals.length+" 處紅綠燈（路線走廊內"+(moreRoute?
+        "，先顯示前方約 10 公里，導航移動時滾動補齊更遠路段":
+        "，全程已查完")+"）。僅顯示位置，沒有即時燈號或倒數秒數，請依現場號誌行駛。":
+      "沿途查不到紅綠燈位置資料（OpenStreetMap 可能尚未記錄），不影響導航。");
+  }else if(S.signals.length||Object.keys(st.done).length){
+    S.signalsState="partial";S.signalsError=reason;
+    signalStatusText("已顯示 "+S.signals.length+" 處紅綠燈，但有 "+
+      incomplete.length+" 段查詢失敗"+(reason?"（"+reason+"）":"")+
+      "，不影響導航。點「重新查詢紅綠燈」補齊，或約 25 秒後自動重試一次。僅顯示位置、沒有即時燈號。");
+    sigScheduleAutoRetry(st);
+  }else{
+    S.signalsState="error";S.signalsError=reason||"網路連線失敗";
+    signalStatusText("紅綠燈查詢失敗（"+S.signalsError+
+      "），不影響導航。點「重新查詢紅綠燈」立即重試，或約 25 秒後自動重試一次。僅顯示位置、沒有即時燈號。");
+    if(S.navigating&&S.signalsWantToast&&!st.toasted){
+      st.toasted=true;
       toast("紅綠燈查詢失敗（"+S.signalsError+"），不影響導航",4200);
-    updateSignalButtons();
-    applySignalLayer();
-    if(willRetry){
-      S.signalsAutoRetriedFor=key;
-      S.signalsRetryTimer=setTimeout(function(){
-        S.signalsRetryTimer=null;
-        if(S.showSignals&&S.route&&routeKey(S.route)===key&&S.signalsState==="error")
-          fetchSignals(S.route,true);
-      },30000);
+    }
+    sigScheduleAutoRetry(st);
+  }
+  sigCacheSave();
+  applySignalLayer();
+  updateSignalButtons();
+}
+function sigRunQueue(){
+  var st=S.sigSegs;
+  if(!st||st.running||!S.showSignals)return;
+  var item=st.queue.shift();
+  if(!item){sigFinishQueue(st);return}
+  if(st.done[item.idx]&&!item.force){sigRunQueue();return}
+  st.running=true;st.paused=false;
+  S.signalsState="loading";
+  updateSignalButtons();
+  sigFetchSegment(st,item.idx).then(function(){
+    if(S.sigSegs!==st)return;
+    st.running=false;st.consecutiveFails=0;
+    st.done[item.idx]=1;delete st.failed[item.idx];delete st.failedAt[item.idx];
+    sigAfterSegment(st,item.idx);
+    setTimeout(sigRunQueue,300);
+  }).catch(function(e){
+    if(S.sigSegs!==st)return;
+    st.running=false;st.consecutiveFails++;
+    st.failed[item.idx]=overpassErrorText(e);
+    st.failedAt[item.idx]=Date.now();
+    if(sigPrioritySettled(st))sigResolvePriority(st);
+    if(st.queue.length&&(st.consecutiveFails>=2||
+       (!S.signals.length&&sigPrioritySettled(st)))){
+      /* servers are down: stop hammering, report now, retry later */
+      st.paused=true;st.pausedAt=Date.now();
+      sigFinishQueue(st);
+    }else{
+      if(st.queue.length)sigProgressStatus(st);
+      updateSignalButtons();
+      setTimeout(sigRunQueue,300);
     }
   });
+}
+function retrySignals(){
+  var st=S.sigSegs;
+  if(!st||!S.route){if(S.route)fetchSignals(S.route);return}
+  if(S.signalsRetryTimer){clearTimeout(S.signalsRetryTimer);S.signalsRetryTimer=null}
+  st.consecutiveFails=0;st.paused=false;st.toasted=false;
+  var from=sigCurrentAlong(st.route);
+  st.windowStart=Math.min(st.windowStart,from);
+  st.windowEnd=Math.max(st.windowEnd,Math.min(st.route.total,from+SIG_WINDOW));
+  /* re-queue failed/missing segments, nearest ahead first */
+  var win=sigWindowSegs(st);
+  win.forEach(function(idx){
+    if(!st.done[idx]){delete st.failed[idx];sigEnqueue(st,idx,false,false)}
+  });
+  st.queue.sort(function(x,y){
+    return Math.abs(x.idx*SIG_SEG-from)-Math.abs(y.idx*SIG_SEG-from);
+  });
+  S.signalsState="loading";S.signalsError="";
+  signalStatusText(S.signals.length?
+    "已顯示 "+S.signals.length+" 處紅綠燈，重新查詢未完成的路段中（前方約 1 公里優先）…":
+    "重新查詢前方約 1 公里路線上的紅綠燈中…僅顯示位置，沒有即時燈號。");
+  updateSignalButtons();
+  sigStartTicker(st);
+  sigRunQueue();
+}
+/* rolling window while navigating: keep ~1 km (and the 10 km background
+   window) covered ahead of the current position */
+function maybeRollSignals(){
+  if(!S.navigating||!S.showSignals||!S.route||!S.sigSegs)return;
+  var now=Date.now();
+  if(now-S.sigRollAt<4000)return;
+  S.sigRollAt=now;
+  var st=S.sigSegs;
+  if(st.key!==routeKey(S.route))return;
+  var from=S.progress||0,added=false;
+  var needEnd=Math.min(st.route.total,from+SIG_WINDOW);
+  if(needEnd>st.windowEnd+500){
+    st.windowEnd=needEnd;
+    var lastSeg=Math.min(st.segCount-1,Math.floor(Math.max(from,needEnd-1)/SIG_SEG));
+    for(var i=Math.floor(from/SIG_SEG);i<=lastSeg;i++){
+      if(!st.done[i]&&!st.failed[i]){sigEnqueue(st,i,false,false);added=true}
+    }
+  }
+  /* the next 1 km must be covered; retry a failed segment after 30 s */
+  var prioLast=Math.min(st.segCount-1,
+    Math.floor(Math.min(st.route.total-1,from+SIG_SEG-1)/SIG_SEG));
+  for(var j=Math.floor(from/SIG_SEG);j<=prioLast;j++){
+    if(st.done[j])continue;
+    if(st.failed[j]&&now-(st.failedAt[j]||0)<30000)continue;
+    if(st.failed[j])delete st.failed[j];
+    sigEnqueue(st,j,true,false);added=true;
+  }
+  if(added&&(S.signalsState==="done"||S.signalsState==="partial"||
+             S.signalsState==="error")){
+    S.signalsState="loading";
+    updateSignalButtons();
+  }
+  if(added||(st.paused&&now-(st.pausedAt||0)>30000))sigRunQueue();
+}
+function fetchSignals(route,quiet){
+  if(!route)return Promise.resolve();
+  var key=routeKey(route);
+  var existing=S.sigSegs;
+  if(existing&&existing.key===key&&S.signalsFor===key){
+    if(!quiet)S.signalsWantToast=true;
+    if(S.signalsState==="done"){
+      applySignalLayer();updateSignalButtons();
+      return Promise.resolve();
+    }
+    if(existing.running||(existing.queue.length&&!existing.paused)){
+      sigRunQueue();
+      return existing.priorityPromise;
+    }
+    /* partial / error: resume the missing segments */
+    retrySignals();
+    return existing.priorityPromise;
+  }
+  S.signalSeq++;
+  if(S.signalsRetryTimer){clearTimeout(S.signalsRetryTimer);S.signalsRetryTimer=null}
+  var startAlong=sigCurrentAlong(route);
+  var st={
+    key:key,route:route,segCount:sigSegCount(route),
+    done:{},failed:{},failedAt:{},queue:[],running:false,paused:false,
+    pausedAt:0,priority:[],prioritySettled:false,resolvePriority:null,
+    priorityPromise:null,windowStart:startAlong,
+    windowEnd:Math.min(route.total,startAlong+SIG_WINDOW),
+    consecutiveFails:0,autoRetried:false,toasted:false,
+    startedAt:Date.now(),fromCache:false
+  };
+  st.priorityPromise=new Promise(function(resolve){st.resolvePriority=resolve});
+  S.sigSegs=st;
+  S.signalsFor=key;S.signalsError="";
+  S.signalsWantToast=!quiet;
+  /* cache first: same / nearby route shows instantly, refresh behind it */
+  var cached=sigCacheFind(route,key);
+  S.signals=[];
+  if(cached){
+    st.fromCache=true;
+    (cached.segs||[]).forEach(function(idx){
+      if(idx>=0&&idx<st.segCount)st.done[idx]=1;
+    });
+    cached.signals.forEach(function(pair){
+      var pos={lat:pair[0],lng:pair[1]};
+      var proj=projectOnRoute(route,pos);
+      if(proj.dist<=SIG_CORRIDOR)
+        S.signals.push({lat:pos.lat,lng:pos.lng,along:proj.along,
+          seg:Math.min(st.segCount-1,Math.floor(proj.along/SIG_SEG))});
+    });
+    S.signals.sort(function(x,y){return x.along-y.along});
+  }
+  S.signalsVersion++;
+  S.signalsState="loading";
+  sigEnqueueAhead(st,startAlong,true);
+  if(S.signals.length){
+    signalStatusText("已顯示快取的 "+S.signals.length+
+      " 處紅綠燈（路線走廊內），背景更新前方約 1 公里並補齊更遠路段中…僅顯示位置，沒有即時燈號。");
+    sigResolvePriority(st); /* cameras need not wait for the refresh */
+  }else{
+    signalStatusText("查詢前方約 1 公里路線上的紅綠燈中…（逾時會顯示原因並可重試）僅顯示位置，沒有即時燈號或倒數秒數。");
+    sigStartTicker(st);
+  }
+  updateSignalButtons();
+  applySignalLayer();
+  sigRunQueue();
+  return st.priorityPromise;
 }
 function roundRectPath(x,px,py,w,h,r){
   x.beginPath();x.moveTo(px+r,py);
@@ -1245,7 +1650,7 @@ function applySignalLayer(){
     })};
     var vis=S.showSignals?"visible":"none";
     var src=map.getSource("traffic-signals");
-    var key=S.signalsFor+"|"+S.signals.length+"|"+(S.showSignals?1:0);
+    var key=S.signalsFor+"|"+S.signalsVersion+"|"+S.signals.length+"|"+(S.showSignals?1:0);
     if(src&&map.getLayer("traffic-signals-layer")&&map.getLayer("traffic-signals-halo")){
       if(S.signalLayerKey===key)return; // setData re-tiles in a worker
       S.signalLayerKey=key;
@@ -1288,25 +1693,25 @@ function applySignalLayer(){
 function fetchOverlays(route,quiet){
   if(!route)return;
   if(S.navigating&&S.dragging){S.deferredOverlays={route:route,quiet:quiet};return}
-  if(S.showSignals)fetchSignals(route,quiet);
-  // stagger the second Overpass query so the two responses (and their
-  // main-thread parsing) never land in the same frame as a drag
-  if(S.showCameras)setTimeout(function(){
-    if(S.route===route)fetchCameras(route,quiet);
-  },700);
+  /* signals first (next ~1 km); cameras start after that priority
+     segment settles so the two Overpass queries never compete */
+  var first=S.showSignals?fetchSignals(route,quiet):Promise.resolve();
+  if(S.showCameras)first.then(function(){
+    setTimeout(function(){
+      if(S.route===route)fetchCameras(route,quiet);
+    },400);
+  });
 }
 function setShowSignals(on){
   S.showSignals=on;updateSignalButtons();
   if(on){
-    if(S.route&&S.signalsFor!==routeKey(S.route))fetchSignals(S.route);
+    if(S.route)fetchSignals(S.route); /* done: no-op; partial/error: resume */
     else{
       applySignalLayer();
-      if(S.route&&S.signalsState==="done")
-        signalStatusText(S.signals.length?
-          "已載入 "+S.signals.length+" 個紅綠燈位置（僅位置，沒有即時燈號或倒數秒數）。":
-          "沿途查不到紅綠燈位置資料，不影響導航。");
+      signalStatusText("規劃路線後先查詢前方約 1 公里路線上的紅綠燈並顯示，再背景補齊。僅顯示位置，沒有即時燈號或倒數秒數。");
     }
   }else{
+    sigStopTicker();
     applySignalLayer();
     signalStatusText("紅綠燈位置顯示已關閉。開啟後僅顯示位置，沒有即時燈號或倒數秒數。");
   }
@@ -1340,7 +1745,7 @@ function fetchCameras(route,quiet){
   if(maxLa-minLa<0.09&&maxLo-minLo<0.09){
     var pad=0.0015,bb="("+(minLa-pad).toFixed(6)+","+(minLo-pad).toFixed(6)+","+
       (maxLa+pad).toFixed(6)+","+(maxLo+pad).toFixed(6)+")";
-    query="[out:json][timeout:20];("+sel+bb+";"+sel2+bb+");out body;";
+    query="[out:json][timeout:10];("+sel+bb+";"+sel2+bb+");out body;";
   }else{
     var spacing=Math.max(700,Math.min(2500,route.total/40));
     var radius=Math.round(spacing*0.62+100);
@@ -1353,9 +1758,9 @@ function fetchCameras(route,quiet){
     p=pointAt(route,route.total);
     var ar2="(around:"+radius+","+p.lat.toFixed(6)+","+p.lng.toFixed(6)+")";
     parts.push(sel+ar2+";");parts.push(sel2+ar2+";");
-    query="[out:json][timeout:20];("+parts.join("")+");out body;";
+    query="[out:json][timeout:10];("+parts.join("")+");out body;";
   }
-  overpass(query,15000,true).then(function(data){
+  overpass(query,10000,true).then(function(data){
     if(seq!==S.cameraSeq)return;
     S.camerasLoadingKey="";
     var seen={},list=[];
@@ -2306,6 +2711,7 @@ function processPosition(pos,isSim){
     updateNavUI(pos,info);
   }
   maybeQuerySpeedLimit(pos);
+  maybeRollSignals();
   if(S.follow&&!S.dragging)followMap(pos);
   else schedulePuck();
   updateDoneOverlay();
@@ -2542,8 +2948,13 @@ $("geoRetryBtn").onclick=function(){
 };
 $("gpsPill").style.cursor="pointer";
 $("gpsPill").onclick=function(){if(S.gpsDenied||S.gpsFailed)showGeoHelp(S.geoLastCode)};
-$("signalBtn").onclick=function(){setShowSignals(!S.showSignals)};
+$("signalBtn").onclick=function(){
+  if(S.showSignals&&S.route&&
+     (S.signalsState==="error"||S.signalsState==="partial"))retrySignals();
+  else setShowSignals(!S.showSignals);
+};
 $("signalTogglePanel").onclick=function(){setShowSignals(!S.showSignals)};
+$("signalRetryBtn").onclick=function(){retrySignals()};
 $("cameraBtn").onclick=function(){setShowCameras(!S.showCameras)};
 $("cameraTogglePanel").onclick=function(){setShowCameras(!S.showCameras)};
 $("simSpeedBtn").onclick=function(){
