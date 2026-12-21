@@ -57,10 +57,16 @@
   @media (prefers-reduced-motion:reduce){.icon-btn.listening{animation:none}}
   .resolved{font-size:12.5px;color:var(--ink2);margin:-3px 4px 8px;display:none}
   .resolved button{color:var(--sign);font-weight:700;padding:4px 2px;min-height:28px}
-  .candidates{display:none;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-  .candidates button{display:block;width:100%;text-align:left;padding:11px 12px;font-size:14px;min-height:44px;background:var(--panel)}
+  .candidates{display:none;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+    max-height:min(46dvh,380px);overflow-y:auto;overscroll-behavior:contain}
+  .candidates button{display:block;width:100%;text-align:left;padding:11px 12px;font-size:14.5px;min-height:48px;background:var(--panel);line-height:1.4}
   .candidates button+button{border-top:1px solid var(--line)}
-  .candidates small{display:block;color:var(--ink2);font-size:12px;margin-top:2px}
+  .candidates button b{font-weight:700}
+  .candidates button:hover{background:var(--panel2)}
+  .candidates button.active{background:color-mix(in srgb,var(--sign) 13%,var(--panel))}
+  .candidates button.active b{color:var(--sign)}
+  .candidates small{display:block;color:var(--ink2);font-size:12px;margin-top:2px;line-height:1.45}
+  .candidates .ac-hint{padding:12px;font-size:13.5px;line-height:1.55;color:var(--ink2);background:var(--panel)}
   .row-btns{display:flex;gap:8px;margin-top:4px}
   .btn{flex:1;min-height:50px;border-radius:13px;font-weight:800;font-size:16px;padding:10px 12px;
     display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
@@ -278,17 +284,19 @@
 
     <div class="field">
       <span class="dot o"></span>
-      <input id="originInput" type="text" value="我的位置" autocomplete="off" aria-label="起點" placeholder="起點（地址或地名）">
+      <input id="originInput" type="text" value="我的位置" autocomplete="off" aria-label="起點" placeholder="起點（地址或地名）"
+        role="combobox" aria-expanded="false" aria-controls="originCandidates" aria-autocomplete="list">
       <button class="icon-btn" id="locateBtn" aria-label="用目前位置當起點" title="用目前位置">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>
       </button>
     </div>
     <div class="resolved" id="originResolved"></div>
-    <div class="candidates" id="originCandidates"></div>
+    <div class="candidates" id="originCandidates" role="listbox" aria-label="起點搜尋建議"></div>
 
     <div class="field">
       <span class="dot d"></span>
-      <input id="destInput" type="text" autocomplete="off" aria-label="目的地" placeholder="目的地（地址或地名）" enterkeyhint="search">
+      <input id="destInput" type="text" autocomplete="off" aria-label="目的地" placeholder="目的地（地址或地名）" enterkeyhint="search"
+        role="combobox" aria-expanded="false" aria-controls="destCandidates" aria-autocomplete="list">
       <button class="icon-btn" id="micBtn" aria-label="語音輸入目的地" title="語音輸入目的地">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
       </button>
@@ -297,7 +305,7 @@
       </button>
     </div>
     <div class="resolved" id="destResolved"></div>
-    <div class="candidates" id="destCandidates"></div>
+    <div class="candidates" id="destCandidates" role="listbox" aria-label="目的地搜尋建議"></div>
 
     <div class="row-btns">
       <button class="btn btn-primary" id="planBtn">
@@ -362,6 +370,7 @@
         <li><b>沒有即時路況：</b>時間是依道路速限估算，塞車時會不準。</li>
         <li><b>路段速限：</b>導航中依目前位置查詢 OpenStreetMap 道路的 maxspeed 標籤，以速限標誌顯示在車速旁，超速時變色並偶爾語音提醒。資料可能缺漏或不準，查不到時顯示「速限未知」，請以路邊標誌為準。</li>
         <li><b>測速照相：</b>標示 OpenStreetMap 記錄的測速照相位置，可開關顯示；導航中接近 300 公尺時會顯示距離並語音播報一次。資料可能缺漏或已移除，不能保證全部都有，請依速限行駛。</li>
+        <li><b>智能搜尋：</b>在起點或目的地打字，停頓一下就會跳出候選地點（名稱＋地址），點選就直接用該地點規劃路線；也可用鍵盤上下選取、Enter 確認、Esc 關閉清單。找不到相符地點時，照舊打完整地址按「規劃路線」即可。</li>
         <li><b>語音輸入：</b>點目的地右邊的麥克風說出地名。有些瀏覽器（例如 App 內建瀏覽器）不支援，會提示你改用打字。</li>
         <li><b>語音播報：</b>開始導航後會用中文唸出轉向指示，可用喇叭按鈕開關；第一次播報需要你先點過按鈕（瀏覽器規定）。</li>
         <li><b>地圖操作：</b>導航中可單指拖曳、雙指縮放／旋轉地圖。一滑動就會暫停自動跟隨，地圖不會被搶回去；點「回到目前位置」才會繼續跟隨你的位置。</li>
@@ -2162,6 +2171,7 @@ function resolveField(which){
   });
 }
 function plan(){
+  closeAutocomplete("origin");closeAutocomplete("dest");
   setStatus("規劃中…","info");
   $("planBtn").disabled=true;
   var originP=resolveField("origin").catch(function(e){
@@ -2189,6 +2199,206 @@ function plan(){
       msg="連不上路線服務，請檢查網路後再試一次。";
     setStatus(msg||"規劃失敗，請檢查網路後再試","err");
   }).then(function(){$("planBtn").disabled=false});
+}
+/* ---------------- smart search (autocomplete) ----------------
+   Typing in origin/destination queries Nominatim after a ~300 ms debounce
+   and lists candidates under the field. Picking one stores its coordinates
+   in resolvedCache, so plan() routes straight to them without geocoding
+   again. A failed/empty lookup only shows a hint in the list; typing a
+   full address and pressing 「規劃路線」/Enter still works as before. */
+var acState={
+  origin:{timer:null,seq:0,items:[],active:-1,open:false,composing:false,controller:null,query:""},
+  dest:{timer:null,seq:0,items:[],active:-1,open:false,composing:false,controller:null,query:""}
+};
+var acCache={};
+function acSearchable(q){
+  return q.length>=2&&q!=="我的位置"&&q!=="目前位置"&&!parseCoords(q);
+}
+function closeAutocomplete(which){
+  if(!acState)return;
+  var st=acState[which];if(!st)return;
+  if(st.timer){clearTimeout(st.timer);st.timer=null}
+  st.seq++;
+  if(st.controller){try{st.controller.abort()}catch(e){}st.controller=null}
+  st.open=false;st.active=-1;
+  var box=$(which+"Candidates"),input=$(which+"Input");
+  if(box)box.style.display="none";
+  if(input){input.setAttribute("aria-expanded","false");
+    input.removeAttribute("aria-activedescendant")}
+}
+function acAddress(item){
+  var full=item.full||"";
+  if(full.indexOf(item.label)===0)
+    full=full.slice(item.label.length).replace(/^[,，\s]+/,"");
+  return full;
+}
+function renderAutocomplete(which,items,hint){
+  var st=acState[which],box=$(which+"Candidates"),input=$(which+"Input");
+  st.items=items||[];st.active=-1;st.open=true;
+  if(st.items.length){
+    box.innerHTML=st.items.map(function(c,i){
+      var addr=acAddress(c);
+      return '<button type="button" role="option" aria-selected="false" '+
+        'id="'+which+'AcItem'+i+'" data-i="'+i+'"><b>'+esc(c.label)+"</b>"+
+        (addr?"<small>"+esc(addr)+"</small>":"")+"</button>";
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll("button"),function(b){
+      /* keep focus in the input so blur does not close the list first */
+      b.addEventListener("mousedown",function(e){e.preventDefault()});
+      b.addEventListener("mouseenter",function(){setAcActive(which,+b.dataset.i)});
+      b.onclick=function(){selectAutocomplete(which,st.items[+b.dataset.i])};
+    });
+  }else{
+    box.innerHTML='<div class="ac-hint">'+esc(hint||"")+"</div>";
+  }
+  box.style.display="block";
+  input.setAttribute("aria-expanded","true");
+  input.removeAttribute("aria-activedescendant");
+}
+function setAcActive(which,i){
+  var st=acState[which],box=$(which+"Candidates"),input=$(which+"Input");
+  st.active=i;
+  Array.prototype.forEach.call(box.querySelectorAll("button"),function(b,j){
+    var on=j===i;
+    b.classList.toggle("active",on);
+    b.setAttribute("aria-selected",on?"true":"false");
+    if(on&&b.scrollIntoView)b.scrollIntoView({block:"nearest"});
+  });
+  if(i>=0)input.setAttribute("aria-activedescendant",which+"AcItem"+i);
+  else input.removeAttribute("aria-activedescendant");
+}
+function searchPlaces(q,signal){
+  var url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6"+
+    "&countrycodes=tw&accept-language=zh-TW&dedupe=1&q="+encodeURIComponent(q);
+  if(S.gps){ /* prefer places near the current position, without excluding others */
+    url+="&viewbox="+(S.gps.lng-0.35)+","+(S.gps.lat+0.25)+","+
+      (S.gps.lng+0.35)+","+(S.gps.lat-0.25)+"&bounded=0";
+  }
+  return fetch(url,signal?{signal:signal}:undefined).then(function(r){
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return r.json();
+  }).then(function(list){
+    var seen={},out=[];
+    (list||[]).forEach(function(r){
+      var lat=parseFloat(r.lat),lng=parseFloat(r.lon);
+      if(!isFinite(lat)||!isFinite(lng))return;
+      var item={lat:lat,lng:lng,
+        label:r.name||(r.display_name||"").split(",")[0],full:r.display_name||""};
+      var key=item.label+"|"+item.full;
+      if(seen[key])return;
+      seen[key]=1;out.push(item);
+    });
+    return out;
+  });
+}
+function runAutocomplete(which,q){
+  var st=acState[which];
+  if(acCache[q]){
+    st.query=q;renderAutocomplete(which,acCache[q],
+      "找不到相符地點，可繼續打字，或直接按「規劃路線」查詢。");
+    return;
+  }
+  var seq=++st.seq;
+  if(st.controller){try{st.controller.abort()}catch(e){}}
+  st.controller=("AbortController" in window)?new AbortController():null;
+  var timer=st.controller?setTimeout(function(){
+    try{st.controller.abort()}catch(e){}
+  },9000):null;
+  if(!st.open||!st.items.length)renderAutocomplete(which,[],"搜尋中…");
+  searchPlaces(q,st.controller?st.controller.signal:null).then(function(items){
+    if(timer)clearTimeout(timer);
+    if(seq!==st.seq||$(which+"Input").value.trim()!==q)return; /* stale */
+    st.query=q;
+    var keys=Object.keys(acCache);
+    if(keys.length>40)delete acCache[keys[0]];
+    acCache[q]=items;
+    renderAutocomplete(which,items,
+      "找不到相符地點，可繼續打字（例如加上縣市），或直接按「規劃路線」查詢。");
+  }).catch(function(e){
+    if(timer)clearTimeout(timer);
+    /* superseded/closed lookups bump st.seq before aborting, so an abort
+       that still owns the current seq is the 9 s timeout: show the hint */
+    if(seq!==st.seq)return;
+    if($(which+"Input").value.trim()!==q)return;
+    st.query=q;
+    renderAutocomplete(which,[],
+      "智能搜尋暫時失敗，可繼續打字，或直接按「規劃路線」查詢。");
+  });
+}
+function scheduleAutocomplete(which){
+  var st=acState[which],q=$(which+"Input").value.trim();
+  if(st.timer){clearTimeout(st.timer);st.timer=null}
+  if(st.composing)return;
+  if(!acSearchable(q)){closeAutocomplete(which);return}
+  st.timer=setTimeout(function(){
+    st.timer=null;
+    if(!st.composing&&$(which+"Input").value.trim()===q)runAutocomplete(which,q);
+  },300);
+}
+function selectAutocomplete(which,item){
+  if(!item)return;
+  closeAutocomplete("origin");closeAutocomplete("dest");
+  resolvedCache[which]=item;
+  $(which+"Input").value=item.label;
+  showResolved(which,item,null);
+  if(which==="origin"&&!$("destInput").value.trim()){
+    setStatus("起點已設為「"+item.label+"」，再輸入目的地。","info");
+    $("destInput").focus();
+    return;
+  }
+  plan(); /* resolvedCache hit: routes with these coordinates, no re-geocode */
+}
+function setupAutocomplete(which){
+  var input=$(which+"Input"),st=acState[which];
+  input.addEventListener("input",function(){
+    resolvedCache[which]=null;
+    $(which+"Resolved").style.display="none";
+    scheduleAutocomplete(which);
+  });
+  input.addEventListener("compositionstart",function(){st.composing=true});
+  input.addEventListener("compositionend",function(){
+    st.composing=false;scheduleAutocomplete(which);
+  });
+  input.addEventListener("keydown",function(e){
+    if(e.isComposing||st.composing||e.keyCode===229)return; /* IME candidate keys */
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      if(st.open&&st.items.length){
+        e.preventDefault();
+        var n=st.items.length;
+        var next=e.key==="ArrowDown"
+          ?(st.active+1)%n
+          :(st.active<=0?n-1:st.active-1);
+        setAcActive(which,next);
+      }else if(acSearchable(input.value.trim())){
+        e.preventDefault();
+        runAutocomplete(which,input.value.trim());
+      }
+    }else if(e.key==="Enter"){
+      if(st.open&&st.active>=0&&st.items[st.active]){
+        e.preventDefault();
+        selectAutocomplete(which,st.items[st.active]);
+      }else{
+        closeAutocomplete(which);
+        plan();
+      }
+    }else if(e.key==="Escape"){
+      if(st.open){e.preventDefault();closeAutocomplete(which)}
+    }else if(e.key==="Tab"){
+      closeAutocomplete(which);
+    }
+  });
+  input.addEventListener("focus",function(){
+    var q=input.value.trim();
+    var cached=resolvedCache[which];
+    if(st.query===q&&st.items.length&&acSearchable(q)&&
+       !(cached&&cached.label===q))
+      renderAutocomplete(which,st.items,"");
+  });
+  input.addEventListener("blur",function(){
+    setTimeout(function(){
+      if(document.activeElement!==input)closeAutocomplete(which);
+    },150);
+  });
 }
 function renderRoutes(){
   $("routeCards").innerHTML=S.routes.map(function(r,i){
@@ -2867,10 +3077,8 @@ Array.prototype.forEach.call($("chips").querySelectorAll(".chip"),function(chip)
   };
 });
 $("planBtn").onclick=plan;
-$("destInput").addEventListener("keydown",function(e){if(e.key==="Enter")plan()});
-$("originInput").addEventListener("keydown",function(e){if(e.key==="Enter")plan()});
-$("destInput").addEventListener("input",function(){resolvedCache.dest=null});
-$("originInput").addEventListener("input",function(){resolvedCache.origin=null});
+setupAutocomplete("origin");
+setupAutocomplete("dest");
 $("micBtn").onclick=voiceInput;
 $("swapBtn").onclick=function(){
   var o=$("originInput").value,d=$("destInput").value;
@@ -2879,6 +3087,7 @@ $("swapBtn").onclick=function(){
   if($("destInput").value)plan();
 };
 $("locateBtn").onclick=function(){
+  closeAutocomplete("origin");
   $("originInput").value="我的位置";resolvedCache.origin=null;
   setStatus("正在定位…請允許瀏覽器使用你的位置","info");
   startGPS().then(function(g){
