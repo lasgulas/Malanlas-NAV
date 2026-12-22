@@ -209,6 +209,31 @@
   #pitchVal{color:var(--ink)}
   #pitchSlider{writing-mode:vertical-lr;direction:rtl;width:34px;height:88px;
     margin:2px 0;accent-color:var(--sign);cursor:pointer;touch-action:none}
+  /* manual view-distance control (left side, navigation only): + zooms in,
+     - pulls back to a farther view; once touched it stays manual until
+     the user taps 自動 to hand control back to speed-based auto zoom */
+  #zoomBox{position:fixed;z-index:31;left:12px;top:46%;transform:translateY(-50%) translateZ(0);
+    display:none;flex-direction:column;align-items:stretch;gap:2px;width:60px;padding:6px;
+    background:var(--panel);border:1.5px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+  body.navigating #zoomBox{display:flex}
+  #zoomBox .zoom-cap{font-size:11px;font-weight:800;color:var(--ink2);text-align:center;
+    line-height:1.2;padding:2px 0 3px}
+  .zoom-btn{height:48px;border-radius:11px;background:var(--panel2);color:var(--ink);
+    font-size:27px;font-weight:900;line-height:1;display:grid;place-items:center}
+  .zoom-btn:active{background:var(--sign);color:#fff}
+  .zoom-btn:disabled{opacity:.35}
+  #zoomVal{font-size:12.5px;font-weight:800;text-align:center;color:var(--ink2);
+    font-variant-numeric:tabular-nums;line-height:1.25;padding:3px 0 2px;white-space:nowrap}
+  #zoomAutoBtn{height:44px;border-radius:11px;border:1.5px solid var(--line);
+    background:var(--panel);color:var(--ink2);font-size:14.5px;font-weight:900;line-height:1.15}
+  #zoomAutoBtn.on{background:var(--sign);border-color:var(--sign);color:#fff}
+  @media (max-width:640px){
+    #zoomBox{left:10px;width:56px}.zoom-btn{height:44px}#zoomAutoBtn{height:42px}
+  }
+  @media (max-height:520px){
+    #zoomBox{top:50%}#zoomBox .zoom-cap,#zoomVal{display:none}
+    .zoom-btn{height:40px}#zoomAutoBtn{height:38px}
+  }
   /* map tools: 2D/3D + traffic signals, resume-follow pill */
   #mapTools{position:fixed;z-index:31;right:12px;top:50%;transform:translateY(-50%);
     display:flex;flex-direction:column;gap:10px}
@@ -477,7 +502,7 @@
         <li><b>語音輸入：</b>點目的地右邊的麥克風說出地名。有些瀏覽器（例如 App 內建瀏覽器）不支援，會提示你改用打字。</li>
         <li><b>語音播報：</b>開始導航後會用中文唸出轉向指示，可用喇叭按鈕開關；第一次播報需要你先點過按鈕（瀏覽器規定）。</li>
         <li><b>地圖操作：</b>導航中可單指拖曳、雙指縮放／旋轉地圖。一滑動就會暫停自動跟隨，地圖不會被搶回去；點「回到目前位置」才會繼續跟隨你的位置。</li>
-        <li><b>2D／3D 視角：</b>導航畫面右側按鈕可切換。3D 是傾斜透視視角（預設較低、看得較遠）；切到 3D 後右側會出現視角滑桿，可自己調高低。建築是否立體顯示取決於地圖資料，部分地區可能只有平面建築輪廓。</li>
+        <li><b>2D／3D 與視角遠近：</b>開始導航預設用 3D 遠景透視，視角遠近會依車速自動調整（速度越快看得越遠）；右側按鈕可切換 2D／3D，3D 時右側滑桿可調視角高低。左側「視角」＋／－可手動放大／縮小，調整後會停在手動視角、不會被車速自動調整蓋掉，點「自動」切回依車速調整。建築是否立體顯示取決於地圖資料，部分地區可能只有平面建築輪廓。</li>
         <li><b>地圖朝向：</b>右側「地圖朝向」按鈕可切換「朝北」（地圖不旋轉、北邊朝上，行進方向依實際方向顯示）與「朝行進方向」（地圖跟著行進方向旋轉，行進方向永遠朝上），2D 與 3D 都適用，選擇會記住。按鈕上的紅色指針指向北邊。手動拖曳地圖時仍會暫停跟隨，點「回到目前位置」後依所選朝向繼續跟隨。</li>
         <li><b>轉向與下交流道提醒：</b>依目前車速調整提前距離，速度越快越早提醒。下交流道／出口會在約 2 公里、1 公里、500 公尺與接近出口時各提醒一次（車速高時再提前）；一般轉向至少在 300 公尺與接近路口時各提醒一次，同一段不會重複播報。</li>
         <li><b>紅綠燈：</b>標示 OpenStreetMap 記錄的、位於路線上的紅綠燈<b>位置</b>（只顯示路線走廊內的，旁邊巷道與平行道路的不顯示），可開關顯示；沒有即時燈號（現在是紅燈或綠燈）與倒數秒數資料，請依現場號誌行駛。查詢先查前方約 1 公里並立即顯示，再背景分段補齊，導航移動時滾動更新；同一路線重開會先顯示快取再背景更新。查詢逾時或失敗會顯示原因並可點「重新查詢紅綠燈」重試，不影響導航。</li>
@@ -512,6 +537,16 @@
       <div id="limitSign" class="unknown">?</div>
       <span id="limitCap">速限未知</span>
     </div>
+  </div>
+  <div id="zoomBox" role="group" aria-label="導航視角遠近">
+    <span class="zoom-cap">視角</span>
+    <button type="button" class="zoom-btn" id="zoomInBtn"
+      aria-label="放大視角，看近一點" title="放大（看近一點）">＋</button>
+    <span id="zoomVal" aria-live="polite">自動</span>
+    <button type="button" class="zoom-btn" id="zoomOutBtn"
+      aria-label="縮小視角，看遠一點" title="縮小（看遠一點）">－</button>
+    <button type="button" id="zoomAutoBtn" class="on" aria-pressed="true"
+      aria-label="自動視角：依車速調整遠近，目前已開啟" title="自動視角（依車速調整遠近）">自動</button>
   </div>
   <div id="mapTools">
     <button class="tool-btn" id="viewBtn" aria-pressed="false" aria-label="切換 2D 或 3D 視角" title="2D／3D 視角切換">
@@ -656,7 +691,7 @@ var S={
   navigating:false, simulating:false, simTimer:null, simSpeedMul:1, simProgress:0,
   follow:true, voice:true, voiceURI:"", progress:0, lastPos:null, lastPosT:0,
   announced:{}, offRouteCount:0, lastReroute:0, wakeLock:null, arrived:false,
-  glMap:null, mountSeq:0, view3d:false, smoothHeading:null, lastNavPos:null,
+  glMap:null, mountSeq:0, view3d:true, smoothHeading:null, lastNavPos:null,
   userPointers:{}, userTouching:false, lastDoneShown:-1, buildingsLayerId:null,
   showSignals:true, signals:[], signalsFor:"", signalsState:"idle", signalSeq:0,
   signalsWantToast:false, signalsRetryTimer:null, signalsError:"",
@@ -674,6 +709,7 @@ var S={
   gaugeOpen:false, gaugeOffset:0, gaugeMax:0, gaugeDistM:0,
   gaugeLastPos:null, gaugeDispKmh:0, gaugeArcKey:"",
   deferredOverlays:null, followBaseZoom:null,
+  zoomMode:"auto", manualZoom:null, zoomBoxKey:"",
   lastFollowCenter:null, lastFollowBearing:null, lastFollowZoom:null
 };
 
@@ -1153,6 +1189,52 @@ function setView3d(on){
     }
     toast("2D 視角："+orientDesc(),2600);
   }
+}
+/* ----- view distance: speed-based auto zoom + manual override -----
+   Auto pulls back as speed rises (far navigation perspective). Tapping
+   +/- switches to a fixed manual zoom that auto zoom must not override;
+   tapping 自動 hands control back and recomputes from current speed. */
+function clampZoom(z){return Math.max(13.5,Math.min(18,Math.round(z*2)/2))}
+function effectiveZoom(){
+  if(S.zoomMode==="manual"&&S.manualZoom!=null)return S.manualZoom;
+  if(S.glMap)try{return S.glMap.getZoom()}catch(e){}
+  return S.mapZoom||16;
+}
+function updateZoomBox(zoom){
+  var auto=S.zoomMode!=="manual";
+  var z=zoom!=null?zoom:effectiveZoom();
+  var key=(auto?"auto":"manual")+"|"+z.toFixed(1);
+  if(S.zoomBoxKey===key)return;
+  S.zoomBoxKey=key;
+  $("zoomVal").textContent=(auto?"自動 ":"手動 ")+z.toFixed(1);
+  var btn=$("zoomAutoBtn");
+  btn.classList.toggle("on",auto);
+  btn.setAttribute("aria-pressed",auto?"true":"false");
+  btn.setAttribute("aria-label",auto?
+    "自動視角：依車速調整遠近，目前已開啟":
+    "切回自動視角，依車速調整遠近");
+  $("zoomInBtn").disabled=z>=18;
+  $("zoomOutBtn").disabled=z<=13.5;
+}
+function applyZoomChoice(){
+  S.lastFollowCenter=null; // force the camera move even if barely moved
+  if(S.navigating&&!S.follow)setFollow(true,false);
+  else if(S.navigating&&S.lastNavPos)followMap(S.lastNavPos,true);
+  updateZoomBox();
+}
+function setManualZoom(delta){
+  var z=clampZoom(effectiveZoom()+delta);
+  S.zoomMode="manual";S.manualZoom=z;S.zoomBoxKey="";
+  applyZoomChoice();
+  toast("手動視角 "+z.toFixed(1)+"：不會被車速自動調整蓋掉，點「自動」切回",2600);
+}
+function setAutoZoom(){
+  if(S.zoomMode==="auto"){
+    toast("已是自動視角：依車速調整，速度越快看得越遠",2600);return;
+  }
+  S.zoomMode="auto";S.manualZoom=null;S.followBaseZoom=null;S.zoomBoxKey="";
+  applyZoomChoice();
+  toast("自動視角：依車速調整，速度越快看得越遠",2600);
 }
 /* 3D buildings: only when the basemap style carries building footprints and
    does not already extrude them. Height falls back to a uniform block when
@@ -3412,16 +3494,23 @@ function followMap(pos,force){
   if(S.simulating||kmh>4)S.smoothHeading=angleLerp(S.smoothHeading,pos.heading||0,0.35);
   else if(S.smoothHeading==null)S.smoothHeading=pos.heading||0;
   var heading=S.smoothHeading||0;
-  // zoom with hysteresis so it does not flip-flop at a speed boundary
-  if(S.followBaseZoom==null)S.followBaseZoom=kmh>75?15:kmh>38?16:17;
-  else if(kmh>83)S.followBaseZoom=15;
-  else if(kmh<67&&kmh>46)S.followBaseZoom=16;
-  else if(kmh<30)S.followBaseZoom=17;
-  var zoom=S.followBaseZoom;
-  if(S.view3d)zoom=Math.max(15,zoom-0.4);
+  // Far navigation perspective: auto zoom pulls back as speed rises,
+  // with hysteresis so it does not flip-flop at a speed boundary.
+  // A manual zoom chosen with +/- wins over auto until 自動 is tapped.
+  if(S.followBaseZoom==null)S.followBaseZoom=kmh>75?14.8:kmh>38?15.6:16.4;
+  else if(kmh>83)S.followBaseZoom=14.8;
+  else if(kmh<67&&kmh>46)S.followBaseZoom=15.6;
+  else if(kmh<30)S.followBaseZoom=16.4;
+  var zoom;
+  if(S.zoomMode==="manual"&&S.manualZoom!=null)zoom=S.manualZoom;
+  else{
+    zoom=S.followBaseZoom;
+    if(S.view3d)zoom=Math.max(14.4,zoom-0.4);
+  }
+  updateZoomBox(zoom);
   if(S.glMap){
     var viewHm=(window.innerHeight/(512*Math.pow(2,zoom)))*40075016*Math.cos(pos.lat*Math.PI/180);
-    var ahead=(S.simulating||kmh>4)?viewHm*(S.view3d?0.26:0.14):0;
+    var ahead=(S.simulating||kmh>4)?viewHm*(S.view3d?0.30:0.20):0;
     var center=ahead>10?destPoint(pos,heading,ahead):pos;
     var bearing=desiredBearing(heading);
     if(!force&&S.lastFollowCenter){
@@ -3448,7 +3537,7 @@ function followMap(pos,force){
     screen.y<window.innerHeight*0.34||screen.y>window.innerHeight-170;
   if(needRecenter){
     var viewHm2=(window.innerHeight/(512*Math.pow(2,zoom)))*40075016*Math.cos(pos.lat*Math.PI/180);
-    var center2=destPoint(pos,heading,viewHm2*0.16);
+    var center2=destPoint(pos,heading,viewHm2*0.20);
     var places=[{lat:S.dest.lat,lng:S.dest.lng,label:S.dest.label,kind:"dest"}];
     mountMap(center2,zoom,places,S.route,S.progress);
     placePuck(pos);
@@ -3567,12 +3656,15 @@ function enterNav(simulate){
   S.smoothHeading=null;S.lastNavPos=null;S.lastDoneShown=-1;
   S.arrowKey="";S.bannerKey="";S.puckKey="";S.uiCache={};S.lastUiAt=0;
   S.followBaseZoom=null;S.lastFollowCenter=null;S.dragging=false;
+  S.zoomMode="auto";S.manualZoom=null;S.zoomBoxKey="";
   S.pausedThisGesture=false;S.limitPendingPos=null;S.deferredOverlays=null;
   document.body.classList.add("navigating");
+  document.body.classList.toggle("view3d",S.view3d);
   document.body.classList.toggle("simulating",S.simulating);
   document.body.classList.remove("paused");
   $("followBtn").classList.add("on");
   updateViewBtn();updateOrientBtn();updateSignalButtons();updateCameraButtons();
+  updateZoomBox(S.view3d?16.0:16.4);
   resetSpeedLimit();
   S.cameraAnnounced={};
   S.alertKey="";$("cameraAlert").style.display="none";
@@ -3592,7 +3684,7 @@ function enterNav(simulate){
     if(!S.glMap)S.mapCenter=null;
     followMap(pos,true);updateNavUI(pos);
     maybeQuerySpeedLimit(pos,true);
-    toast("導航中可拖曳、縮放地圖；滑動後點「回到目前位置」繼續跟隨",4600);
+    toast("視角會依車速自動拉遠，左側＋／－可手動調整；滑動地圖後點「回到目前位置」繼續跟隨",5200);
     var last=Date.now();
     S.simTimer=setInterval(function(){
       var now=Date.now(),dt=(now-last)/1000;last=now;
@@ -3605,7 +3697,7 @@ function enterNav(simulate){
   }else{
     setStatus("","info");
     startGPS().then(function(){
-      toast("定位成功，開始導航。可拖曳／縮放地圖，滑動後點「回到目前位置」繼續跟隨；請保持頁面在前景。",5600);
+      toast("定位成功，開始導航。視角依車速自動拉遠，左側＋／－可手動調整；請保持頁面在前景。",5600);
       S.mapCenter=null;
       onPosition(S.gps,false);
     }).catch(function(e){
@@ -3620,7 +3712,7 @@ function enterNav(simulate){
     // show banner immediately from route start
     var st=pointAt(S.route,0);
     updateNavUI({speed:0});
-    mountMap({lat:st.lat,lng:st.lng},16,
+    mountMap({lat:st.lat,lng:st.lng},15.8,
       [{lat:S.dest.lat,lng:S.dest.lng,label:S.dest.label,kind:"dest"}],S.route,0);
   }
 }
@@ -3629,7 +3721,8 @@ function exitNav(){
   S.navigating=false;S.simulating=false;
   cancelGestureFlush();
   if(S.simTimer)clearInterval(S.simTimer);
-  document.body.classList.remove("navigating","simulating","paused");
+  document.body.classList.remove("navigating","simulating","paused","view3d");
+  S.zoomMode="auto";S.manualZoom=null;S.zoomBoxKey="";
   S.lastNavPos=null;S.puckKey="off";S.dragging=false;S.pausedThisGesture=false;
   if(S.posRaf)cancelAnimationFrame(S.posRaf);S.posRaf=0;S.pendingPos=null;
   if(S.puckRaf)cancelAnimationFrame(S.puckRaf);S.puckRaf=0;
@@ -3819,6 +3912,9 @@ $("voiceBtn").onclick=function(){
 $("followBtn").onclick=function(){setFollow(!S.follow,true)};
 $("resumeBtn").onclick=function(){setFollow(true,true)};
 $("viewBtn").onclick=function(){setView3d(!S.view3d)};
+$("zoomInBtn").onclick=function(){setManualZoom(0.5)};
+$("zoomOutBtn").onclick=function(){setManualZoom(-0.5)};
+$("zoomAutoBtn").onclick=setAutoZoom;
 $("orientBtn").onclick=function(){setOrientMode(headingUp()?"north":"heading")};
 (function pitchSlider(){
   var slider=$("pitchSlider");
