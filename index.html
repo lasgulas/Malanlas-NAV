@@ -67,6 +67,26 @@
   .candidates button.active b{color:var(--sign)}
   .candidates small{display:block;color:var(--ink2);font-size:12px;margin-top:2px;line-height:1.45}
   .candidates .ac-hint{padding:12px;font-size:13.5px;line-height:1.55;color:var(--ink2);background:var(--panel)}
+  .ac-badge{display:inline-block;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;
+    margin-left:7px;vertical-align:1px;background:#fbe9d9;color:#8a4d00}
+  @media (prefers-color-scheme:dark){.ac-badge{background:#3d2a10;color:#f2c078}}
+  .ac-footer{padding:12px;background:var(--panel2);border-top:1px solid var(--line)}
+  .ac-footer p{margin:0 0 10px;font-size:13.5px;line-height:1.6;color:var(--ink2)}
+  .ac-footer p b{color:var(--ink)}
+  .ac-footer .row-btns{margin-top:0}
+  .ac-footer .btn{min-height:48px;font-size:14.5px;text-align:center;line-height:1.3}
+  .candidates .ac-footer .btn-primary{background:var(--sign);color:#fff}
+  .candidates .ac-footer .btn-ghost{background:var(--panel)}
+  /* map-pick mode: drag the map under a fixed centre crosshair */
+  #pickCross{position:fixed;z-index:33;left:50%;top:50%;transform:translate(-50%,-100%);
+    display:none;pointer-events:none;color:var(--danger);
+    filter:drop-shadow(0 3px 6px rgba(0,0,0,.4))}
+  body.picking #pickCross{display:block}
+  #pickBar{position:fixed;z-index:34;left:12px;right:12px;bottom:calc(14px + var(--bottom-pad));
+    max-width:640px;margin:0 auto;background:var(--panel);border:1px solid var(--line);
+    border-radius:20px;box-shadow:var(--shadow);padding:14px;display:none}
+  body.picking #pickBar{display:block}
+  #pickLabel{font-size:15.5px;font-weight:800;line-height:1.5;margin:0 2px 11px}
   .row-btns{display:flex;gap:8px;margin-top:4px}
   .btn{flex:1;min-height:50px;border-radius:13px;font-weight:800;font-size:16px;padding:10px 12px;
     display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
@@ -452,7 +472,8 @@
         <li><b>路段速限：</b>導航中依目前位置查詢 OpenStreetMap 道路的 maxspeed 標籤，以速限標誌顯示在車速旁，超速時變色並偶爾語音提醒。資料可能缺漏或不準，查不到時顯示「速限未知」，請以路邊標誌為準。</li>
         <li><b>速度表模式：</b>規劃頁點「速度表模式」，或導航中點左下角車速圓圈，開啟全螢幕速度表（指針錶盤＋大數字、速限標誌與錶盤上的速限刻度、超速整面變紅、行進方向／最高速度／行駛里程）。不規劃路線也能單獨用，導航中開啟時上方仍顯示下一個轉向，點「返回」回地圖、導航不中斷。下方「速度微調」可把顯示速度調到與車上儀表一致，設定會記住。</li>
         <li><b>測速照相：</b>標示 OpenStreetMap 記錄的測速照相位置，可開關顯示；導航中接近 300 公尺時會顯示距離並語音播報一次。資料可能缺漏或已移除，不能保證全部都有，請依速限行駛。</li>
-        <li><b>智能搜尋：</b>在起點或目的地打字，停頓一下就會跳出候選地點（名稱＋地址），點選就直接用該地點規劃路線；也可用鍵盤上下選取、Enter 確認、Esc 關閉清單。找不到相符地點時，照舊打完整地址按「規劃路線」即可。</li>
+        <li><b>智能搜尋：</b>在起點或目的地打字，停頓一下就會跳出候選地點（名稱＋地址），點選就直接用該地點規劃路線；也可用鍵盤上下選取、Enter 確認、Esc 關閉清單。打「縣市＋名稱」（例如「嘉義 松川精密」）也可以，搜尋會自動放寬條件再找；同名但在其他地區、或只有附近區域的結果會標示出來，不會直接拿去導航。</li>
+        <li><b>搜不到的地點：</b>地點資料來自 OpenStreetMap，公司廠房等未收錄的地點（例如某些工廠）會搜不到，完整門牌地址也一樣。這時候選清單下方可點「在 Google 地圖搜尋」查到後，把 Google 地圖連結、座標或 Plus Code 貼回目的地欄位；或點「在地圖上選位置」，拖曳地圖把圖釘對準該處即可規劃。</li>
         <li><b>語音輸入：</b>點目的地右邊的麥克風說出地名。有些瀏覽器（例如 App 內建瀏覽器）不支援，會提示你改用打字。</li>
         <li><b>語音播報：</b>開始導航後會用中文唸出轉向指示，可用喇叭按鈕開關；第一次播報需要你先點過按鈕（瀏覽器規定）。</li>
         <li><b>地圖操作：</b>導航中可單指拖曳、雙指縮放／旋轉地圖。一滑動就會暫停自動跟隨，地圖不會被搶回去；點「回到目前位置」才會繼續跟隨你的位置。</li>
@@ -605,6 +626,14 @@
       <button class="btn btn-ghost" id="geoManualBtn">手動輸入起點</button>
       <button class="btn btn-ghost" id="geoCloseBtn" style="flex:.65">先關閉</button>
     </div>
+  </div>
+</div>
+<div id="pickCross" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22s-7-6-7-11.2A7 7 0 0 1 12 4a7 7 0 0 1 7 6.8C19 16 12 22 12 22z"/><circle cx="12" cy="10.8" r="2.6" fill="#fff"/></svg></div>
+<div id="pickBar" role="dialog" aria-label="在地圖上選位置">
+  <p id="pickLabel">拖曳地圖，把圖釘對準目的地的位置</p>
+  <div class="row-btns">
+    <button type="button" class="btn btn-primary" id="pickConfirmBtn">就用這個位置</button>
+    <button type="button" class="btn btn-ghost" id="pickCancelBtn" style="flex:.6">取消</button>
   </div>
 </div>
 <div id="toast" role="status"></div>
@@ -2165,17 +2194,309 @@ function parseCoords(q){
   if(Math.abs(lat)>90||Math.abs(lng)>180)return null;
   return {lat:lat,lng:lng,label:lat.toFixed(5)+", "+lng.toFixed(5)};
 }
-function geocode(q){
-  var c=parseCoords(q);
-  if(c)return Promise.resolve([c]);
-  var url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=tw"+
-    "&accept-language=zh-TW&q="+encodeURIComponent(q);
-  return fetchJSON(url).then(function(list){
+/* ---- place search ----
+   OpenStreetMap (Nominatim/Photon) does not carry every Taiwan POI: a
+   company plant such as 松川精密嘉義廠 is simply absent, and a strict
+   query like 「嘉義 松川精密」or「松川精密股份有限公司」returns nothing
+   even where a same-name place exists elsewhere. So search tries the
+   query as typed first, then relaxed variants (locality dropped or
+   moved, company suffix stripped, house number dropped), merges a
+   second engine (Photon), and ranks by name/locality match. A result
+   in another area, or a merely approximate one (township centre for a
+   street address), is tagged as such and never auto-routed to: the
+   user picks it knowingly, or falls back to a Google Maps lookup,
+   pasting a Maps link / coordinates / Plus Code, or picking the spot
+   on the map. */
+var TW_AREAS=["台北","新北","桃園","台中","台南","高雄","基隆","新竹","嘉義",
+  "苗栗","彰化","南投","雲林","屏東","宜蘭","花蓮","台東","澎湖","金門","連江"];
+function normTW(s){return String(s||"").replace(/臺/g,"台").replace(/[\s,，、]/g,"")}
+function areaOf(token){
+  var t=normTW(token),i;
+  for(i=0;i<TW_AREAS.length;i++)
+    if(t===TW_AREAS[i]||t===TW_AREAS[i]+"市"||t===TW_AREAS[i]+"縣")return TW_AREAS[i];
+  return "";
+}
+function stripCompanySuffix(s){
+  var out=s.replace(/(股份有限公司|企業有限公司|有限公司|企業社|分公司|營業所|辦事處|工廠)$/,"");
+  if(out.length>=2&&out!==s)return out;
+  out=s.replace(/廠$/,"");
+  return out.length>=2?out:s;
+}
+function analyzeQuery(q){
+  var s=q.trim(),locality="",core=s,tokens=s.split(/[\s,，]+/).filter(Boolean),m,i;
+  m=s.match(new RegExp("^(.*?)("+TW_AREAS.join("|")+")(市|縣)?(廠|分公司|營業所|辦事處)$"));
+  if(m&&normTW(m[1]).length>=2){core=m[1];locality=m[2]}
+  else if(tokens.length>1){
+    var coreT=[],locT=[];
+    tokens.forEach(function(t){
+      var a=areaOf(t);
+      if(a)locT.push(a);else coreT.push(t);
+    });
+    if(locT.length&&coreT.length){locality=locT[0];core=coreT.join("")}
+    else core=tokens.join("");
+  }else{
+    m=s.match(new RegExp("^("+TW_AREAS.join("|")+")(市|縣)?(.+)$"));
+    if(m&&m[3].length>=2&&!/^\d/.test(m[3])){locality=m[1];core=m[3]}
+  }
+  return {locality:locality,core:core,coreStripped:stripCompanySuffix(core),
+    tokens:tokens};
+}
+function queryVariants(q,an){
+  var out=[],seen={};
+  function add(v,approx){
+    v=(v||"").trim();
+    if(!v||v===q||seen[v])return;
+    seen[v]=1;out.push({q:v,approx:!!approx});
+  }
+  /* street-address relaxation first for address-like queries: drop
+     the house number, then fall back to county+township only
+     (tagged approximate, never exact) */
+  if(/[路街巷弄段]/.test(q)&&/\d/.test(q)){
+    add(q.replace(/\s+/g,"").replace(/\d+(之\d+)?號.*$/,""));
+    var m=q.replace(/\s+/g,"").match(/^(.{2,3}[市縣].{1,3}[鄉鎮市區])/);
+    if(m)add(m[1],true);
+  }
+  if(an.locality)add(an.locality+an.coreStripped);
+  add(an.coreStripped);
+  add(an.core);
+  if(an.tokens.length>1)add(an.tokens[an.tokens.length-1]);
+  return out.slice(0,4);
+}
+/* Plus Codes (Open Location Code), as shown by Google Maps */
+var OLC_ALPHABET="23456789CFGHJMPQRVWX";
+function olcDecode(code){
+  code=code.toUpperCase();
+  var sep=code.indexOf("+");
+  if(sep!==8)return null;
+  var digits=code.replace("+",""),lat=-90,lng=-180;
+  var latRes=[20,1,0.05,0.0025,0.000125],i,v;
+  var pairs=Math.min(5,Math.floor(digits.length/2));
+  for(i=0;i<pairs;i++){
+    if(digits[2*i]==="0"||digits[2*i+1]==="0"){pairs=i;break}
+    v=OLC_ALPHABET.indexOf(digits[2*i]);if(v<0)return null;
+    lat+=v*latRes[i];
+    v=OLC_ALPHABET.indexOf(digits[2*i+1]);if(v<0)return null;
+    lng+=v*latRes[i];
+  }
+  var latCell=latRes[Math.max(0,pairs-1)],lngCell=latCell;
+  if(digits.length>10){
+    for(i=10;i<digits.length;i++){
+      v=OLC_ALPHABET.indexOf(digits[i]);if(v<0)return null;
+      latCell/=5;lngCell/=4;
+      lat+=Math.floor(v/4)*latCell;
+      lng+=(v%4)*lngCell;
+    }
+  }
+  return {lat:lat+latCell/2,lng:lng+lngCell/2};
+}
+function olcEncodePairs(lat,lng,n){
+  var latRes=[20,1,0.05,0.0025,0.000125],out="",la=lat+90,lo=lng+180,i,v;
+  for(i=0;i<n/2;i++){
+    v=Math.min(19,Math.floor(la/latRes[i]));out+=OLC_ALPHABET[v];la-=v*latRes[i];
+    v=Math.min(19,Math.floor(lo/latRes[i]));out+=OLC_ALPHABET[v];lo-=v*latRes[i];
+  }
+  return out;
+}
+function olcRecover(shortCode,ref){
+  var sep=shortCode.indexOf("+"),missing=8-sep;
+  if(missing<=0||missing%2)return null;
+  var full=olcEncodePairs(ref.lat,ref.lng,missing)+shortCode.toUpperCase();
+  var p=olcDecode(full);
+  if(!p)return null;
+  var cell=[20,1,0.05,0.0025][missing/2-1]||20;
+  while(p.lat-ref.lat>cell/2)p.lat-=cell;
+  while(ref.lat-p.lat>cell/2)p.lat+=cell;
+  while(p.lng-ref.lng>cell/2)p.lng-=cell;
+  while(ref.lng-p.lng>cell/2)p.lng+=cell;
+  return p;
+}
+function userHintError(msg){
+  var e=new Error(msg);e.userHint=true;return e;
+}
+/* Recognise pasted coordinates, Google Maps links and Plus Codes.
+   Returns null for ordinary text, else {item} / {error} /
+   {queryText} / {shortCode,localityText}. */
+function parsePlaceInput(q){
+  var s=q.trim(),c=parseCoords(s);
+  if(c)return {item:{lat:c.lat,lng:c.lng,label:c.label,full:"貼上的座標位置"}};
+  var m=s.match(/^([23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{2,3})(?:\s+(.+))?$/i);
+  if(m){
+    var code=m[1].toUpperCase(),rest=(m[2]||"").trim();
+    if(code.indexOf("+")===8){
+      var p=olcDecode(code);
+      if(p)return {item:{lat:p.lat,lng:p.lng,
+        label:rest||code,full:"Plus Code "+code+(rest?"（"+rest+"）":"")}};
+    }
+    return {shortCode:code,localityText:rest};
+  }
+  if(/^https?:\/\//i.test(s)){
+    if(/maps\.app\.goo\.gl|goo\.gl\/maps/i.test(s))
+      return {error:"這是 Google 地圖短連結，網頁無法解析。請在 Google 地圖開啟後，複製地址、座標或 Plus Code 貼回來，或點下方「在地圖上選位置」。"};
+    var nameM=s.match(/\/maps\/place\/([^/@?]+)/);
+    var label=nameM?decodeURIComponent(nameM[1].replace(/\+/g," ")):"Google 地圖位置";
+    m=s.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||
+      s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    if(m)return {item:{lat:parseFloat(m[1]),lng:parseFloat(m[2]),
+      label:label,full:"貼上的 Google 地圖連結"}};
+    m=s.match(/[?&](?:q|query|destination|daddr|ll|center)=([^&#]+)/);
+    if(m){
+      var v=decodeURIComponent(m[1].replace(/\+/g," ")).trim();
+      var inner=parsePlaceInput(v);
+      if(inner)return inner;
+      if(v)return {queryText:v};
+    }
+    return {error:"這個連結裡找不到座標。請複製地址、座標或 Plus Code 貼回來，或點下方「在地圖上選位置」。"};
+  }
+  return null;
+}
+function fetchJSONSignal(url,signal,ms){
+  return new Promise(function(resolve,reject){
+    var ctl=("AbortController" in window)?new AbortController():null;
+    var timer=null,done=false;
+    function finish(fn,val){
+      if(done)return;done=true;
+      if(timer)clearTimeout(timer);
+      if(signal&&signal.removeEventListener)signal.removeEventListener("abort",onAbort);
+      fn(val);
+    }
+    function onAbort(){
+      if(ctl)try{ctl.abort()}catch(e){}
+      finish(reject,new Error("abort"));
+    }
+    if(signal){
+      if(signal.aborted){reject(new Error("abort"));return}
+      if(signal.addEventListener)signal.addEventListener("abort",onAbort);
+    }
+    if(ctl)timer=setTimeout(function(){
+      try{ctl.abort()}catch(e){}
+      finish(reject,new Error("timeout"));
+    },ms||8000);
+    fetch(url,ctl?{signal:ctl.signal}:undefined).then(function(r){
+      if(!r.ok)throw new Error("HTTP "+r.status);
+      return r.json();
+    }).then(function(j){finish(resolve,j)},function(e){finish(reject,e)});
+  });
+}
+function nominatimSearch(q,signal){
+  var url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6"+
+    "&countrycodes=tw&accept-language=zh-TW&dedupe=1&q="+encodeURIComponent(q);
+  if(S.gps) /* prefer places near the current position, without excluding others */
+    url+="&viewbox="+(S.gps.lng-0.35)+","+(S.gps.lat+0.25)+","+
+      (S.gps.lng+0.35)+","+(S.gps.lat-0.25)+"&bounded=0";
+  return fetchJSONSignal(url,signal,8000).then(function(list){
     return (list||[]).map(function(r){
+      var approx=r.class==="boundary"||r.type==="administrative"||
+        /^(state|county|city|town|village|suburb|district)$/.test(r.addresstype||"");
       return {lat:parseFloat(r.lat),lng:parseFloat(r.lon),
-        label:r.name||r.display_name.split(",")[0],full:r.display_name};
+        label:r.name||(r.display_name||"").split(",")[0],
+        full:r.display_name||"",approx:approx,
+        importance:r.importance||0};
+    }).filter(function(it){return isFinite(it.lat)&&isFinite(it.lng)});
+  });
+}
+function photonSearch(q,signal){
+  var url="https://photon.komoot.io/api/?limit=6&q="+encodeURIComponent(q);
+  if(S.gps)url+="&lat="+S.gps.lat+"&lon="+S.gps.lng;
+  return fetchJSONSignal(url,signal,8000).then(function(data){
+    return ((data&&data.features)||[]).map(function(f){
+      var p=f.properties||{},co=(f.geometry&&f.geometry.coordinates)||[];
+      if(p.countrycode&&p.countrycode!=="TW")return null;
+      var label=p.name||((p.street||"")+(p.housenumber||""));
+      if(!label||co.length<2)return null;
+      var parts=[p.city,p.district,p.locality,p.street,
+        p.housenumber?p.housenumber+"號":"",p.postcode].filter(Boolean);
+      return {lat:co[1],lng:co[0],label:label,
+        full:[label].concat(parts).join(", "),
+        approx:/^(state|county|city|district)$/.test(p.type||""),
+        importance:0};
+    }).filter(Boolean);
+  });
+}
+function rankPlaces(items,q,an){
+  var coreN=normTW(an.coreStripped),seen={},out=[];
+  items.forEach(function(it){
+    var key=it.lat.toFixed(4)+","+it.lng.toFixed(4)+"|"+normTW(it.label);
+    if(seen[key])return;
+    seen[key]=1;
+    var labelN=normTW(it.label),fullN=normTW(it.full);
+    var nameOk=!coreN||labelN.indexOf(coreN)>=0||coreN.indexOf(labelN)>=0;
+    var localityOk=!an.locality||fullN.indexOf(an.locality)>=0;
+    it.otherArea=!!(an.locality&&!localityOk);
+    it.match=(!it.approx&&nameOk&&localityOk)?"exact":
+      (it.otherArea?"other-area":"approx");
+    it.score=(it.match==="exact"?100:it.match==="other-area"?40:20)+
+      (nameOk?20:0)+(localityOk?20:0)+(it.importance||0)*10;
+    if(S.gps)it.score-=Math.min(15,hav(S.gps,it)/20000);
+    out.push(it);
+  });
+  out.sort(function(a,b){return b.score-a.score});
+  return out.slice(0,8);
+}
+function searchPlacesSmart(q,signal){
+  q=q.trim();
+  var parsed=parsePlaceInput(q);
+  if(parsed){
+    if(parsed.error)return Promise.reject(userHintError(parsed.error));
+    if(parsed.item){
+      parsed.item.match="exact";parsed.item.score=100;
+      return Promise.resolve([parsed.item]);
+    }
+    if(parsed.queryText)q=parsed.queryText;
+    if(parsed.shortCode){
+      var refP=parsed.localityText
+        ?nominatimSearch(parsed.localityText,signal).then(function(l){return l[0]||null},
+            function(){return null})
+        :Promise.resolve(S.gps);
+      return refP.then(function(ref){
+        if(!ref)throw userHintError("這個 Plus Code 需要加上縣市才能定位，例如「"+parsed.shortCode+" 嘉義縣」。");
+        var p=olcRecover(parsed.shortCode,ref);
+        if(!p)throw userHintError("這個 Plus Code 無法解析，請確認後再貼一次。");
+        return [{lat:p.lat,lng:p.lng,match:"exact",score:100,
+          label:parsed.localityText||parsed.shortCode,
+          full:"Plus Code "+parsed.shortCode+
+            (parsed.localityText?"（"+parsed.localityText+"）":"")}];
+      });
+    }
+  }
+  var an=analyzeQuery(q),variants=queryVariants(q,an);
+  var collected=[],failures=0,requests=0;
+  function collect(promise,approxVariant){
+    requests++;
+    return promise.then(function(items){
+      items.forEach(function(it){
+        if(approxVariant)it.approx=true;
+        collected.push(it);
+      });
+      return items;
+    },function(e){
+      if(e&&e.message==="abort")throw e;
+      failures++;return [];
+    });
+  }
+  return collect(nominatimSearch(q,signal)).then(function(first){
+    var ranked=rankPlaces(collected,q,an);
+    if(ranked.length&&ranked[0].match==="exact")return ranked;
+    /* nothing exact yet: relaxed variants + Photon, stopping the
+       variant chain as soon as an exact match turns up */
+    var photonP=collect(photonSearch(an.coreStripped||q,signal))
+      .then(function(){},function(e){if(e&&e.message==="abort")throw e});
+    var chain=Promise.resolve();
+    variants.forEach(function(v){
+      chain=chain.then(function(){
+        if(rankPlaces(collected,q,an).some(function(it){return it.match==="exact"}))
+          return null;
+        return collect(nominatimSearch(v.q,signal),v.approx);
+      });
+    });
+    return Promise.all([photonP,chain]).then(function(){
+      if(!collected.length&&failures>=requests)
+        throw userHintError("連不上地點搜尋服務，請檢查網路後再試一次。");
+      return rankPlaces(collected,q,an);
     });
   });
+}
+function geocode(q){
+  return searchPlacesSmart(q,null);
 }
 function fetchRoutes(from,to){
   var url="https://router.project-osrm.org/route/v1/driving/"+
@@ -2294,6 +2615,8 @@ var resolvedCache={origin:null,dest:null};
 function showResolved(which,place,candidates){
   var el=$(which+"Resolved"),box=$(which+"Candidates");
   el.innerHTML="已找到：<b>"+esc(place.label)+"</b>"+
+    (place.match==="approx"?"（附近區域，位置不精確）":
+     place.match==="other-area"?"（其他地區的同名地點）":"")+
     (candidates&&candidates.length>1?' <button type="button">不是這個？看其他結果</button>':"");
   el.style.display="block";
   box.innerHTML="";box.style.display="none";
@@ -2324,7 +2647,17 @@ function resolveField(which){
   var cached=resolvedCache[which];
   if(cached&&cached.label===q)return Promise.resolve(cached);
   return geocode(q).then(function(list){
-    if(!list.length)throw new Error("找不到「"+q+"」，請換個寫法（例如加上縣市）再試");
+    if(!list.length||list[0].match!=="exact"){
+      /* never silently route to a same-name place in another area or
+         to a township centre: show what was found, with the Google
+         Maps / map-pick fallback, and let the user choose */
+      renderAutocomplete(which,list,null,q);
+      setStatus(list.length
+        ?"找不到完全相符的「"+q+"」。下方是其他地區或附近區域的結果，請確認地區再選；也可以到 Google 地圖查到後貼回連結，或直接在地圖上選位置。"
+        :"找不到「"+q+"」。地圖資料可能沒有收錄這個地點（公司廠房常發生）；可到 Google 地圖查到後貼回連結／座標，或直接在地圖上選位置。",
+        "err");
+      var e=new Error("");e.silent=true;throw e;
+    }
     resolvedCache[which]=list[0];
     showResolved(which,list[0],list);
     return list[0];
@@ -2354,25 +2687,27 @@ function plan(){
     fetchOverlays(S.route);
     if(window.innerWidth<=640)$("panel").classList.remove("collapsed");
   }).catch(function(e){
+    if(e&&e.silent)return; /* resolveField already explained + listed options */
     var msg=e&&e.message?e.message:"";
-    if(/failed to fetch|network|abort|HTTP/i.test(msg))
+    if(!(e&&e.userHint)&&/failed to fetch|network|abort|HTTP/i.test(msg))
       msg="連不上路線服務，請檢查網路後再試一次。";
     setStatus(msg||"規劃失敗，請檢查網路後再試","err");
   }).then(function(){$("planBtn").disabled=false});
 }
 /* ---------------- smart search (autocomplete) ----------------
-   Typing in origin/destination queries Nominatim after a ~300 ms debounce
-   and lists candidates under the field. Picking one stores its coordinates
-   in resolvedCache, so plan() routes straight to them without geocoding
-   again. A failed/empty lookup only shows a hint in the list; typing a
-   full address and pressing 「規劃路線」/Enter still works as before. */
+   Typing in origin/destination runs searchPlacesSmart after a ~300 ms
+   debounce and lists candidates under the field. Picking one stores
+   its coordinates in resolvedCache, so plan() routes straight to
+   them without geocoding again. With no exact match the list shows
+   tagged other-area/approximate results plus the Google Maps and
+   map-pick fallback instead of a dead end. */
 var acState={
   origin:{timer:null,seq:0,items:[],active:-1,open:false,composing:false,controller:null,query:""},
   dest:{timer:null,seq:0,items:[],active:-1,open:false,composing:false,controller:null,query:""}
 };
 var acCache={};
 function acSearchable(q){
-  return q.length>=2&&q!=="我的位置"&&q!=="目前位置"&&!parseCoords(q);
+  return q.length>=2&&q!=="我的位置"&&q!=="目前位置";
 }
 function closeAutocomplete(which){
   if(!acState)return;
@@ -2392,24 +2727,57 @@ function acAddress(item){
     full=full.slice(item.label.length).replace(/^[,，\s]+/,"");
   return full;
 }
-function renderAutocomplete(which,items,hint){
+function renderAutocomplete(which,items,hint,query){
   var st=acState[which],box=$(which+"Candidates"),input=$(which+"Input");
   st.items=items||[];st.active=-1;st.open=true;
+  var q=(query!=null?query:input.value.trim());
+  var html="";
   if(st.items.length){
-    box.innerHTML=st.items.map(function(c,i){
+    html+=st.items.map(function(c,i){
       var addr=acAddress(c);
+      var badge=c.match==="other-area"?'<span class="ac-badge">其他地區</span>':
+        c.match==="approx"?'<span class="ac-badge">附近區域・不精確</span>':"";
       return '<button type="button" role="option" aria-selected="false" '+
-        'id="'+which+'AcItem'+i+'" data-i="'+i+'"><b>'+esc(c.label)+"</b>"+
+        'id="'+which+'AcItem'+i+'" data-i="'+i+'"><b>'+esc(c.label)+"</b>"+badge+
         (addr?"<small>"+esc(addr)+"</small>":"")+"</button>";
     }).join("");
-    Array.prototype.forEach.call(box.querySelectorAll("button"),function(b){
-      /* keep focus in the input so blur does not close the list first */
-      b.addEventListener("mousedown",function(e){e.preventDefault()});
-      b.addEventListener("mouseenter",function(){setAcActive(which,+b.dataset.i)});
-      b.onclick=function(){selectAutocomplete(which,st.items[+b.dataset.i])};
-    });
-  }else{
-    box.innerHTML='<div class="ac-hint">'+esc(hint||"")+"</div>";
+  }
+  var hasExact=st.items.some(function(c){return c.match==="exact"});
+  if(hint)html+='<div class="ac-hint">'+esc(hint)+"</div>";
+  var parsed=q?parsePlaceInput(q):null;
+  if(!hasExact&&q&&hint!=="搜尋中…"&&!(parsed&&parsed.item)){
+    /* no exact match: the place may simply not be in OpenStreetMap.
+       Offer the ways out instead of a dead end. */
+    var isUrl=/^https?:\/\//i.test(q);
+    var gUrl=(window.MapHelpers&&window.MapHelpers.mapsSearchUrl)
+      ?window.MapHelpers.mapsSearchUrl({label:q})
+      :"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
+    html+='<div class="ac-footer">'+(hint?"":'<p>'+
+      (st.items.length
+        ?"沒有完全相符的結果，請確認地區再選。地圖資料可能沒有收錄「<b>"+esc(q)+"</b>」（公司廠房常發生）。"
+        :"地圖資料裡找不到「<b>"+esc(q)+"</b>」，可能沒有收錄這個地點（公司廠房常發生）。")+
+      "可到 Google 地圖查到後，把連結、座標或 Plus Code 貼回來；或直接在地圖上選位置。</p>")+
+      '<div class="row-btns">'+
+      (isUrl?"":'<a class="btn btn-ghost" target="_blank" rel="noopener" href="'+esc(gUrl)+'">在 Google 地圖搜尋</a>')+
+      '<button type="button" class="btn btn-primary" data-pick="1">在地圖上選位置</button>'+
+      "</div></div>";
+  }
+  box.innerHTML=html;
+  Array.prototype.forEach.call(box.querySelectorAll("button[data-i]"),function(b){
+    /* keep focus in the input so blur does not close the list first */
+    b.addEventListener("mousedown",function(e){e.preventDefault()});
+    b.addEventListener("mouseenter",function(){setAcActive(which,+b.dataset.i)});
+    b.onclick=function(){selectAutocomplete(which,st.items[+b.dataset.i])};
+  });
+  var pickBtn=box.querySelector("button[data-pick]");
+  if(pickBtn){
+    pickBtn.addEventListener("mousedown",function(e){e.preventDefault()});
+    pickBtn.onclick=function(){
+      var approx=null,i;
+      for(i=0;i<st.items.length;i++)
+        if(st.items[i].match==="approx"){approx=st.items[i];break}
+      startMapPick(which,q,approx?{lat:approx.lat,lng:approx.lng}:null);
+    };
   }
   box.style.display="block";
   input.setAttribute("aria-expanded","true");
@@ -2418,7 +2786,7 @@ function renderAutocomplete(which,items,hint){
 function setAcActive(which,i){
   var st=acState[which],box=$(which+"Candidates"),input=$(which+"Input");
   st.active=i;
-  Array.prototype.forEach.call(box.querySelectorAll("button"),function(b,j){
+  Array.prototype.forEach.call(box.querySelectorAll("button[data-i]"),function(b,j){
     var on=j===i;
     b.classList.toggle("active",on);
     b.setAttribute("aria-selected",on?"true":"false");
@@ -2428,34 +2796,12 @@ function setAcActive(which,i){
   else input.removeAttribute("aria-activedescendant");
 }
 function searchPlaces(q,signal){
-  var url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6"+
-    "&countrycodes=tw&accept-language=zh-TW&dedupe=1&q="+encodeURIComponent(q);
-  if(S.gps){ /* prefer places near the current position, without excluding others */
-    url+="&viewbox="+(S.gps.lng-0.35)+","+(S.gps.lat+0.25)+","+
-      (S.gps.lng+0.35)+","+(S.gps.lat-0.25)+"&bounded=0";
-  }
-  return fetch(url,signal?{signal:signal}:undefined).then(function(r){
-    if(!r.ok)throw new Error("HTTP "+r.status);
-    return r.json();
-  }).then(function(list){
-    var seen={},out=[];
-    (list||[]).forEach(function(r){
-      var lat=parseFloat(r.lat),lng=parseFloat(r.lon);
-      if(!isFinite(lat)||!isFinite(lng))return;
-      var item={lat:lat,lng:lng,
-        label:r.name||(r.display_name||"").split(",")[0],full:r.display_name||""};
-      var key=item.label+"|"+item.full;
-      if(seen[key])return;
-      seen[key]=1;out.push(item);
-    });
-    return out;
-  });
+  return searchPlacesSmart(q,signal);
 }
 function runAutocomplete(which,q){
   var st=acState[which];
   if(acCache[q]){
-    st.query=q;renderAutocomplete(which,acCache[q],
-      "找不到相符地點，可繼續打字，或直接按「規劃路線」查詢。");
+    st.query=q;renderAutocomplete(which,acCache[q],null,q);
     return;
   }
   var seq=++st.seq;
@@ -2463,7 +2809,7 @@ function runAutocomplete(which,q){
   st.controller=("AbortController" in window)?new AbortController():null;
   var timer=st.controller?setTimeout(function(){
     try{st.controller.abort()}catch(e){}
-  },9000):null;
+  },20000):null;
   if(!st.open||!st.items.length)renderAutocomplete(which,[],"搜尋中…");
   searchPlaces(q,st.controller?st.controller.signal:null).then(function(items){
     if(timer)clearTimeout(timer);
@@ -2472,8 +2818,7 @@ function runAutocomplete(which,q){
     var keys=Object.keys(acCache);
     if(keys.length>40)delete acCache[keys[0]];
     acCache[q]=items;
-    renderAutocomplete(which,items,
-      "找不到相符地點，可繼續打字（例如加上縣市），或直接按「規劃路線」查詢。");
+    renderAutocomplete(which,items,null,q);
   }).catch(function(e){
     if(timer)clearTimeout(timer);
     /* superseded/closed lookups bump st.seq before aborting, so an abort
@@ -2482,7 +2827,8 @@ function runAutocomplete(which,q){
     if($(which+"Input").value.trim()!==q)return;
     st.query=q;
     renderAutocomplete(which,[],
-      "智能搜尋暫時失敗，可繼續打字，或直接按「規劃路線」查詢。");
+      (e&&e.userHint)?e.message:
+        "智能搜尋暫時失敗，可繼續打字，或直接按「規劃路線」查詢。",q);
   });
 }
 function scheduleAutocomplete(which){
@@ -2508,6 +2854,66 @@ function selectAutocomplete(which,item){
   }
   plan(); /* resolvedCache hit: routes with these coordinates, no re-geocode */
 }
+/* ---- pick a spot on the map (for places search cannot find) ---- */
+var pickState=null;
+function centerMapOn(c,zoom){
+  if(!c)return;
+  S.mapCenter={lat:c.lat,lng:c.lng};S.mapZoom=zoom;
+  if(S.glMap&&S.glMap.easeTo){
+    try{S.glMap.easeTo({center:[c.lng,c.lat],zoom:zoom,duration:700});return}catch(e){}
+  }
+  mountMap({lat:c.lat,lng:c.lng},zoom,[],null,0);
+}
+function startMapPick(which,query,centerHint){
+  if(!S.mapOK){
+    toast("地圖無法顯示，不能用選位置。請貼上座標或 Google 地圖連結。",4200);
+    return;
+  }
+  closeAutocomplete("origin");closeAutocomplete("dest");
+  pickState={which:which,query:query||""};
+  document.body.classList.add("picking");
+  $("panel").classList.add("collapsed");
+  var pickName=(query&&!/^https?:\/\//i.test(query))?query:
+    (which==="dest"?"目的地":"起點");
+  $("pickLabel").textContent="拖曳／縮放地圖，把圖釘對準「"+
+    pickName+"」的位置，再按「就用這個位置」";
+  if(centerHint){centerMapOn(centerHint,15);return}
+  var locality=analyzeQuery(query||"").locality;
+  if(locality){
+    nominatimSearch(locality,null).then(function(list){
+      if(pickState&&list.length)centerMapOn(list[0],13);
+    },function(){});
+  }else if(S.gps)centerMapOn(S.gps,14);
+}
+function endMapPick(){
+  pickState=null;
+  document.body.classList.remove("picking");
+  $("panel").classList.remove("collapsed");
+}
+$("pickCancelBtn").onclick=function(){endMapPick()};
+$("pickConfirmBtn").onclick=function(){
+  if(!pickState)return;
+  var c=null;
+  if(S.glMap&&S.glMap.getCenter){
+    try{var gc=S.glMap.getCenter();c={lat:gc.lat,lng:gc.lng}}catch(e){}
+  }
+  if(!c)c=S.mapCenter;
+  if(!c){toast("還抓不到地圖位置，請拖曳地圖後再試。",3600);return}
+  var which=pickState.which,query=pickState.query;
+  var item={lat:c.lat,lng:c.lng,match:"exact",
+    label:(query&&!/^https?:\/\//i.test(query))?query:"地圖選取的位置",
+    full:"地圖選取位置 "+c.lat.toFixed(5)+", "+c.lng.toFixed(5)};
+  endMapPick();
+  resolvedCache[which]=item;
+  $(which+"Input").value=item.label;
+  showResolved(which,item,null);
+  if(which==="origin"&&!$("destInput").value.trim()){
+    setStatus("起點已設為地圖選取的位置，再輸入目的地。","info");
+    $("destInput").focus();
+    return;
+  }
+  plan();
+};
 function setupAutocomplete(which){
   var input=$(which+"Input"),st=acState[which];
   input.addEventListener("input",function(){
