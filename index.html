@@ -99,6 +99,47 @@
     border:1px solid var(--line);font-size:14px;font-weight:500}
   .chip:active{border-color:var(--sign);color:var(--sign)}
   .chips-label{font-size:12.5px;color:var(--ink2);margin:14px 2px 0;font-weight:700}
+  /* ---------- favorites （我的最愛） ---------- */
+  .resolved .res-fav{color:#b97a00;font-weight:800}
+  @media (prefers-color-scheme:dark){.resolved .res-fav{color:#f2c078}}
+  .candidates .cand-row{display:flex;align-items:stretch}
+  .candidates .cand-row+.cand-row{border-top:1px solid var(--line)}
+  .candidates .cand-row button{border-top:0}
+  .candidates .cand-row>button[data-i]{flex:1;min-width:0;width:auto}
+  .candidates .cand-star{flex:none;width:52px;display:grid;place-items:center;
+    color:#c07f00;background:var(--panel)}
+  .candidates .cand-star svg{width:22px;height:22px}
+  .candidates .cand-star:hover{background:var(--panel2)}
+  @media (prefers-color-scheme:dark){.candidates .cand-star{color:#f2c078}}
+  #pickBar .btn{font-size:15px;padding:10px 8px;white-space:nowrap}
+  .fav-empty{font-size:13.5px;line-height:1.65;color:var(--ink2);background:var(--panel2);
+    border:1.5px dashed var(--line);border-radius:13px;padding:11px 13px;margin-top:8px}
+  #favList{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+  .fav-item{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--panel)}
+  .fav-head{display:flex;gap:8px;align-items:flex-start}
+  .fav-star{color:#c07f00;flex:none;margin-top:2px}
+  .fav-star svg{width:19px;height:19px;display:block}
+  @media (prefers-color-scheme:dark){.fav-star{color:#f2c078}}
+  .fav-name{font-weight:800;font-size:15.5px;line-height:1.35;word-break:break-word}
+  .fav-addr{font-size:12.5px;color:var(--ink2);line-height:1.45;margin-top:1px;word-break:break-word}
+  .fav-actions{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+  .fav-actions button{min-height:40px;padding:7px 13px;border-radius:999px;
+    font-size:13.5px;font-weight:800;border:1.5px solid var(--line);background:var(--panel2)}
+  .fav-actions .fav-go{background:var(--sign);border-color:var(--sign);color:#fff}
+  .fav-actions .fav-del{color:var(--danger)}
+  .fav-actions .fav-del.armed{background:var(--danger);border-color:var(--danger);color:#fff}
+  #favDialog{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;
+    background:rgba(8,20,15,.55);padding:12px;padding-bottom:calc(12px + var(--bottom-pad))}
+  #favDialog.show{display:flex}
+  #favCard{background:var(--panel);color:var(--ink);border-radius:20px;box-shadow:var(--shadow);
+    width:min(480px,100%);padding:20px 20px 16px}
+  #favCard h2{margin:0 0 6px;font-size:19px;font-weight:900}
+  #favAddr{margin:0 0 13px;font-size:13.5px;line-height:1.55;color:var(--ink2);word-break:break-word}
+  #favCard label{display:block;font-size:13px;font-weight:800;color:var(--ink2);margin-bottom:6px}
+  #favNameInput{width:100%;min-height:50px;border-radius:12px;border:1.5px solid var(--line);
+    background:var(--panel2);padding:10px 12px;font-size:16.5px;outline:none;margin-bottom:14px}
+  #favNameInput:focus{border-color:var(--sign)}
+  @media (min-width:641px){#favDialog{align-items:center}}
   #status{font-size:14px;line-height:1.55;margin:12px 2px 0;display:none}
   #status.err{color:var(--danger);font-weight:700}
   #status.info{color:var(--ink2)}
@@ -492,6 +533,9 @@
         速度表模式（全螢幕）</button>
     </div>
 
+    <p class="chips-label">我的最愛（起點、目的地都能用）</p>
+    <div id="favList"></div>
+
     <p class="chips-label">常用目的地（點一下就規劃）</p>
     <div class="chips" id="chips"></div>
 
@@ -556,6 +600,7 @@
         <li><b>測速照相：</b>標示 OpenStreetMap 記錄的測速照相位置，可開關顯示；導航中接近 300 公尺時會顯示距離並語音播報一次。資料可能缺漏或已移除，不能保證全部都有，請依速限行駛。</li>
         <li><b>智能搜尋：</b>在起點或目的地打字，停頓一下就會跳出候選地點（名稱＋地址），點選就直接用該地點規劃路線；也可用鍵盤上下選取、Enter 確認、Esc 關閉清單。打「縣市＋名稱」（例如「嘉義 松川精密」）也可以，搜尋會自動放寬條件再找；同名但在其他地區、或只有附近區域的結果會標示出來，不會直接拿去導航。</li>
         <li><b>搜不到的地點：</b>地點資料來自 OpenStreetMap，公司廠房等未收錄的地點（例如某些工廠）會搜不到，完整門牌地址也一樣。這時候選清單下方可點「在 Google 地圖搜尋」查到後，把 Google 地圖連結、座標或 Plus Code 貼回目的地欄位；或點「在地圖上選位置」，拖曳地圖把圖釘對準該處即可規劃。</li>
+        <li><b>我的最愛：</b>搜尋候選右邊的星星、選好地點下方「☆ 存到我的最愛」、或地圖選位置時的「加入最愛」，都能把地點存起來並自訂名稱（例如住家、公司），存在這支手機的瀏覽器裡，重新打開還在。規劃頁「我的最愛」清單每筆可點「設為起點」或「設為目的地」直接帶入規劃，也可改名或刪除。搜不到的工廠先用地圖選位置存一次，之後點一下就好，不用再搜。</li>
         <li><b>語音輸入：</b>點目的地右邊的麥克風說出地名。有些瀏覽器（例如 App 內建瀏覽器）不支援，會提示你改用打字。</li>
         <li><b>語音播報：</b>開始導航後會用中文唸出轉向指示，可用喇叭按鈕開關；第一次播報需要你先點過按鈕（瀏覽器規定）。</li>
         <li><b>地圖操作：</b>導航中可單指拖曳、雙指縮放／旋轉地圖。一滑動就會暫停自動跟隨，地圖不會被搶回去；點「回到目前位置」才會繼續跟隨你的位置。</li>
@@ -738,8 +783,24 @@
 <div id="pickBar" role="dialog" aria-label="在地圖上選位置">
   <p id="pickLabel">拖曳地圖，把圖釘對準目的地的位置</p>
   <div class="row-btns">
-    <button type="button" class="btn btn-primary" id="pickConfirmBtn">就用這個位置</button>
-    <button type="button" class="btn btn-ghost" id="pickCancelBtn" style="flex:.6">取消</button>
+    <button type="button" class="btn btn-primary" id="pickConfirmBtn" style="flex:1.25">就用這個位置</button>
+    <button type="button" class="btn btn-ghost" id="pickFavBtn" style="flex:1.1"
+      aria-label="把圖釘位置存到我的最愛，並用這個位置">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6L3.8 9.5l5.7-.7z"/></svg>
+      加入最愛</button>
+    <button type="button" class="btn btn-ghost" id="pickCancelBtn" style="flex:.55">取消</button>
+  </div>
+</div>
+<div id="favDialog" role="dialog" aria-modal="true" aria-labelledby="favTitle">
+  <div id="favCard">
+    <h2 id="favTitle">存到我的最愛</h2>
+    <p id="favAddr"></p>
+    <label for="favNameInput">名稱（可改成住家、公司等）</label>
+    <input id="favNameInput" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" aria-label="我的最愛名稱">
+    <div class="row-btns">
+      <button type="button" class="btn btn-primary" id="favSaveBtn">儲存</button>
+      <button type="button" class="btn btn-ghost" id="favCancelBtn" style="flex:.6">取消</button>
+    </div>
   </div>
 </div>
 <div id="toast" role="status"></div>
@@ -2781,25 +2842,47 @@ function projectOnRoute(route,pos){
 var resolvedCache={origin:null,dest:null};
 function showResolved(which,place,candidates){
   var el=$(which+"Resolved"),box=$(which+"Candidates");
+  var fav=findFavorite(place.lat,place.lng);
   el.innerHTML="已找到：<b>"+esc(place.label)+"</b>"+
     (place.match==="approx"?"（附近區域，位置不精確）":
      place.match==="other-area"?"（其他地區的同名地點）":"")+
-    (candidates&&candidates.length>1?' <button type="button">不是這個？看其他結果</button>':"");
+    ' <button type="button" class="res-fav">'+
+      (fav?"★ 已在我的最愛（改名）":"☆ 存到我的最愛")+"</button>"+
+    (candidates&&candidates.length>1?' <button type="button" class="res-other">不是這個？看其他結果</button>':"");
   el.style.display="block";
   box.innerHTML="";box.style.display="none";
-  var btn=el.querySelector("button");
+  el.querySelector(".res-fav").onclick=function(){
+    var ex=findFavorite(place.lat,place.lng);
+    openFavDialog(ex?{mode:"rename",fav:ex,place:place}
+                    :{mode:"add",place:place},
+      function(){showResolved(which,place,candidates)});
+  };
+  var btn=el.querySelector(".res-other");
   if(btn)btn.onclick=function(){
     box.innerHTML=candidates.map(function(c,i){
-      return '<button type="button" data-i="'+i+'">'+esc(c.label)+
-        (c.full?'<small>'+esc(c.full)+'</small>':"")+"</button>"}).join("");
+      var cf=findFavorite(c.lat,c.lng);
+      return '<div class="cand-row"><button type="button" data-i="'+i+'">'+esc(c.label)+
+        (c.full?'<small>'+esc(c.full)+'</small>':"")+"</button>"+
+        '<button type="button" class="cand-star'+(cf?" on":"")+'" data-fav="'+i+'" '+
+        'aria-label="把「'+esc(c.label)+'」存到我的最愛" title="存到我的最愛">'+
+        starSVG(!!cf)+"</button></div>"}).join("");
     box.style.display="block";
-    Array.prototype.forEach.call(box.querySelectorAll("button"),function(b){
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-i]"),function(b){
       b.onclick=function(){
         resolvedCache[which]=candidates[+b.dataset.i];
         $(which+"Input").value=candidates[+b.dataset.i].label;
         box.style.display="none";
         showResolved(which,resolvedCache[which],null);
         plan();
+      };
+    });
+    Array.prototype.forEach.call(box.querySelectorAll("button[data-fav]"),function(b){
+      b.onclick=function(){
+        var item=candidates[+b.dataset.fav];
+        var ex=findFavorite(item.lat,item.lng);
+        openFavDialog(ex?{mode:"rename",fav:ex,place:item}
+                        :{mode:"add",place:item},
+          function(){showResolved(which,place,candidates)});
       };
     });
   };
@@ -2904,9 +2987,13 @@ function renderAutocomplete(which,items,hint,query){
       var addr=acAddress(c);
       var badge=c.match==="other-area"?'<span class="ac-badge">其他地區</span>':
         c.match==="approx"?'<span class="ac-badge">附近區域・不精確</span>':"";
-      return '<button type="button" role="option" aria-selected="false" '+
+      var cf=findFavorite(c.lat,c.lng);
+      return '<div class="cand-row"><button type="button" role="option" aria-selected="false" '+
         'id="'+which+'AcItem'+i+'" data-i="'+i+'"><b>'+esc(c.label)+"</b>"+badge+
-        (addr?"<small>"+esc(addr)+"</small>":"")+"</button>";
+        (addr?"<small>"+esc(addr)+"</small>":"")+"</button>"+
+        '<button type="button" class="cand-star'+(cf?" on":"")+'" data-fav="'+i+'" '+
+        'aria-label="把「'+esc(c.label)+'」存到我的最愛" title="存到我的最愛">'+
+        starSVG(!!cf)+"</button></div>";
     }).join("");
   }
   var hasExact=st.items.some(function(c){return c.match==="exact"});
@@ -2935,6 +3022,16 @@ function renderAutocomplete(which,items,hint,query){
     b.addEventListener("mousedown",function(e){e.preventDefault()});
     b.addEventListener("mouseenter",function(){setAcActive(which,+b.dataset.i)});
     b.onclick=function(){selectAutocomplete(which,st.items[+b.dataset.i])};
+  });
+  Array.prototype.forEach.call(box.querySelectorAll("button[data-fav]"),function(b){
+    b.addEventListener("mousedown",function(e){e.preventDefault()});
+    b.onclick=function(){
+      var item=st.items[+b.dataset.fav];
+      var ex=findFavorite(item.lat,item.lng);
+      openFavDialog(ex?{mode:"rename",fav:ex,place:item}
+                      :{mode:"add",place:item},
+        function(){if(st.open)renderAutocomplete(which,st.items,"",q)});
+    };
   });
   var pickBtn=box.querySelector("button[data-pick]");
   if(pickBtn){
@@ -3058,29 +3155,214 @@ function endMapPick(){
   $("panel").classList.remove("collapsed");
 }
 $("pickCancelBtn").onclick=function(){endMapPick()};
-$("pickConfirmBtn").onclick=function(){
-  if(!pickState)return;
+function pickItemFromCenter(){
+  if(!pickState)return null;
   var c=null;
   if(S.glMap&&S.glMap.getCenter){
     try{var gc=S.glMap.getCenter();c={lat:gc.lat,lng:gc.lng}}catch(e){}
   }
   if(!c)c=S.mapCenter;
-  if(!c){toast("還抓不到地圖位置，請拖曳地圖後再試。",3600);return}
-  var which=pickState.which,query=pickState.query;
-  var item={lat:c.lat,lng:c.lng,match:"exact",
+  if(!c){toast("還抓不到地圖位置，請拖曳地圖後再試。",3600);return null}
+  var query=pickState.query;
+  return {which:pickState.which,item:{lat:c.lat,lng:c.lng,match:"exact",
     label:(query&&!/^https?:\/\//i.test(query))?query:"地圖選取的位置",
-    full:"地圖選取位置 "+c.lat.toFixed(5)+", "+c.lng.toFixed(5)};
+    full:"地圖選取位置 "+c.lat.toFixed(5)+", "+c.lng.toFixed(5)}};
+}
+function finishPick(which,item){
   endMapPick();
   resolvedCache[which]=item;
   $(which+"Input").value=item.label;
   showResolved(which,item,null);
   if(which==="origin"&&!$("destInput").value.trim()){
-    setStatus("起點已設為地圖選取的位置，再輸入目的地。","info");
+    setStatus("起點已設為「"+item.label+"」，再輸入目的地。","info");
     $("destInput").focus();
     return;
   }
   plan();
+}
+$("pickConfirmBtn").onclick=function(){
+  var p=pickItemFromCenter();
+  if(p)finishPick(p.which,p.item);
 };
+$("pickFavBtn").onclick=function(){
+  var p=pickItemFromCenter();
+  if(!p)return;
+  var ex=findFavorite(p.item.lat,p.item.lng);
+  openFavDialog(ex?{mode:"rename",fav:ex,place:p.item}
+                  :{mode:"add",place:p.item},
+    function(fav){
+      p.item.label=fav.name;
+      finishPick(p.which,p.item);
+    });
+};
+
+/* ---------------- favorites （我的最愛） ----------------
+   Saved places (name + coordinates + address) in localStorage, so
+   they survive reloads on this phone. Usable as origin or
+   destination from the planning panel list; added from search
+   candidates, the resolved-place line, or the map-pick pin — the
+   last one is how a place search cannot find (a factory) gets
+   saved once and reused with one tap. */
+var FAV_KEY="navFavorites.v1";
+var favorites=loadFavorites();
+var favDialogState=null;
+function starSVG(filled){
+  return '<svg viewBox="0 0 24 24" fill="'+(filled?"currentColor":"none")+
+    '" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">'+
+    '<path d="M12 3.6l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.3 6.9 19l1.1-5.6L3.8 9.5l5.7-.7z"/></svg>';
+}
+function loadFavorites(){
+  try{
+    var a=JSON.parse(window.localStorage.getItem(FAV_KEY)||"[]");
+    if(!Array.isArray(a))return [];
+    return a.filter(function(f){
+      return f&&typeof f.name==="string"&&f.name&&
+        isFinite(f.lat)&&isFinite(f.lng);
+    }).slice(0,50);
+  }catch(e){return []}
+}
+function saveFavorites(){
+  try{window.localStorage.setItem(FAV_KEY,JSON.stringify(favorites))}catch(e){}
+}
+function findFavorite(lat,lng){
+  if(!favorites||!isFinite(lat)||!isFinite(lng))return null;
+  for(var i=0;i<favorites.length;i++)
+    if(hav(favorites[i],{lat:lat,lng:lng})<30)return favorites[i];
+  return null;
+}
+function favAddressOf(place){
+  var a=acAddress(place);
+  return a||(place.lat.toFixed(5)+", "+place.lng.toFixed(5));
+}
+function openFavDialog(opts,onSaved){
+  favDialogState={mode:opts.mode,fav:opts.fav||null,place:opts.place,
+    onSaved:onSaved||null};
+  $("favTitle").textContent=opts.mode==="rename"?"我的最愛改名":"存到我的最愛";
+  $("favAddr").textContent=favAddressOf(opts.place);
+  var input=$("favNameInput");
+  input.value=opts.mode==="rename"?opts.fav.name:(opts.place.label||"");
+  $("favDialog").classList.add("show");
+  setTimeout(function(){input.focus();input.select()},60);
+}
+function closeFavDialog(){
+  favDialogState=null;
+  $("favDialog").classList.remove("show");
+}
+function syncFieldAfterRename(fav,oldName){
+  ["origin","dest"].forEach(function(which){
+    var c=resolvedCache[which];
+    if(c&&$(which+"Input").value===oldName&&hav(c,fav)<30){
+      c.label=fav.name;
+      $(which+"Input").value=fav.name;
+      showResolved(which,c,null);
+    }
+  });
+}
+$("favCancelBtn").onclick=closeFavDialog;
+$("favDialog").addEventListener("click",function(e){
+  if(e.target===$("favDialog"))closeFavDialog();
+});
+$("favNameInput").addEventListener("keydown",function(e){
+  if(e.key==="Enter"){e.preventDefault();$("favSaveBtn").click()}
+  else if(e.key==="Escape"){e.preventDefault();closeFavDialog()}
+});
+$("favSaveBtn").onclick=function(){
+  if(!favDialogState)return;
+  var st=favDialogState;
+  var name=$("favNameInput").value.trim()||
+    (st.mode==="rename"?st.fav.name:st.place.label)||"我的最愛";
+  var fav,oldName=null;
+  if(st.mode==="rename"){
+    fav=st.fav;oldName=fav.name;fav.name=name;
+  }else{
+    fav=findFavorite(st.place.lat,st.place.lng);
+    if(fav){oldName=fav.name;fav.name=name;fav.address=favAddressOf(st.place)}
+    else{
+      fav={id:Date.now()+"-"+Math.floor(Math.random()*1e6),name:name,
+        lat:st.place.lat,lng:st.place.lng,
+        address:favAddressOf(st.place),ts:Date.now()};
+      favorites.unshift(fav);
+      if(favorites.length>50)favorites.length=50;
+    }
+  }
+  saveFavorites();
+  renderFavorites();
+  if(oldName&&oldName!==name)syncFieldAfterRename(fav,oldName);
+  var cb=st.onSaved;
+  closeFavDialog();
+  toast(st.mode==="rename"?"已改名為「"+name+"」":"已存到我的最愛「"+name+"」");
+  if(cb)cb(fav);
+};
+function applyFavorite(which,fav){
+  closeAutocomplete("origin");closeAutocomplete("dest");
+  var item={lat:fav.lat,lng:fav.lng,label:fav.name,
+    full:fav.address||"",match:"exact"};
+  resolvedCache[which]=item;
+  $(which+"Input").value=fav.name;
+  showResolved(which,item,null);
+  if(which==="origin"&&!$("destInput").value.trim()){
+    setStatus("起點已設為「"+fav.name+"」，再輸入目的地。","info");
+    $("destInput").focus();
+    return;
+  }
+  plan();
+}
+function renderFavorites(){
+  var box=$("favList");
+  if(!favorites.length){
+    box.innerHTML='<div class="fav-empty">還沒有我的最愛。搜尋選好地點後點「☆ 存到我的最愛」，'+
+      '或搜不到時在地圖上選位置再點「加入最愛」（工廠這類地點存一次就好）。'+
+      '存好後起點、目的地都能在這裡點一下帶入。</div>';
+    return;
+  }
+  box.innerHTML=favorites.map(function(f){
+    return '<div class="fav-item" data-id="'+esc(f.id)+'">'+
+      '<div class="fav-head"><span class="fav-star">'+starSVG(true)+"</span>"+
+      '<span style="min-width:0"><span class="fav-name">'+esc(f.name)+"</span>"+
+      (f.address?'<span class="fav-addr" style="display:block">'+esc(f.address)+"</span>":"")+
+      "</span></div>"+
+      '<div class="fav-actions">'+
+      '<button type="button" class="fav-go" data-act="origin">設為起點</button>'+
+      '<button type="button" class="fav-go" data-act="dest">設為目的地</button>'+
+      '<button type="button" data-act="rename">改名</button>'+
+      '<button type="button" class="fav-del" data-act="delete">刪除</button>'+
+      "</div></div>";
+  }).join("");
+  Array.prototype.forEach.call(box.querySelectorAll(".fav-item"),function(el){
+    var fav=null;
+    for(var i=0;i<favorites.length;i++)
+      if(String(favorites[i].id)===el.dataset.id){fav=favorites[i];break}
+    if(!fav)return;
+    Array.prototype.forEach.call(el.querySelectorAll("button[data-act]"),function(b){
+      b.onclick=function(){
+        var act=b.dataset.act;
+        if(act==="origin"||act==="dest")applyFavorite(act,fav);
+        else if(act==="rename")
+          openFavDialog({mode:"rename",fav:fav,
+            place:{label:fav.name,lat:fav.lat,lng:fav.lng,full:fav.address||""}});
+        else if(act==="delete"){
+          if(b.dataset.armed){
+            favorites=favorites.filter(function(f){return f!==fav});
+            saveFavorites();renderFavorites();
+            ["origin","dest"].forEach(function(which){
+              var c=resolvedCache[which];
+              if(c&&hav(c,fav)<30)showResolved(which,c,null);
+            });
+            toast("已刪除我的最愛「"+fav.name+"」");
+          }else{
+            b.dataset.armed="1";b.classList.add("armed");
+            b.textContent="確定刪除？";
+            setTimeout(function(){
+              if(b.isConnected){delete b.dataset.armed;
+                b.classList.remove("armed");b.textContent="刪除"}
+            },3000);
+          }
+        }
+      };
+    });
+  });
+}
+renderFavorites();
 function setupAutocomplete(which){
   var input=$(which+"Input"),st=acState[which];
   input.addEventListener("input",function(){
@@ -3129,7 +3411,8 @@ function setupAutocomplete(which){
   });
   input.addEventListener("blur",function(){
     setTimeout(function(){
-      if(document.activeElement!==input)closeAutocomplete(which);
+      /* keep the candidate list while the favorites dialog is open */
+      if(document.activeElement!==input&&!favDialogState)closeAutocomplete(which);
     },150);
   });
 }
