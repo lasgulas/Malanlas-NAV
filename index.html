@@ -139,9 +139,35 @@
   #banner{position:fixed;z-index:30;top:12px;left:12px;right:12px;max-width:640px;margin:0 auto;
     background:var(--sign);color:#fff;border-radius:20px;box-shadow:var(--shadow);
     padding:16px 20px 14px;display:flex;gap:18px;align-items:center}
-  #bannerArrow{flex:none;width:74px;height:74px;border:2.5px solid rgba(255,255,255,.55);
-    border-radius:18px;display:grid;place-items:center}
-  #bannerArrow svg{width:46px;height:46px}
+  #bannerArrow{flex:none;width:92px;height:92px;border:3px solid rgba(255,255,255,.55);
+    border-radius:20px;display:grid;place-items:center}
+  #bannerArrow svg{width:60px;height:60px}
+  #bannerArrow.warn{background:#9a5b00;border-color:#ffb020}
+  #bannerArrow.urgent{background:#b3261e;border-color:#ff8a80;animation:turnPulseRed .8s infinite}
+  /* big next-turn HUD (bottom-right corner): arrow + distance at a glance,
+     tap it to toggle the progressive beep. Turns orange, then red with a
+     pulse, as the maneuver approaches. */
+  #turnHud{position:fixed;z-index:32;right:12px;bottom:calc(118px + var(--bottom-pad));
+    width:176px;background:#0f2119;color:#fff;border:2px solid rgba(255,255,255,.30);
+    border-radius:20px;box-shadow:var(--shadow);padding:10px 12px 8px;text-align:left}
+  .turnHud-main{display:flex;align-items:center;gap:9px}
+  #turnHudArrow{flex:none;width:62px;height:62px;display:grid;place-items:center;color:#ffb020}
+  #turnHudArrow svg{width:58px;height:58px}
+  #turnHudDist{display:block;font-size:21px;font-weight:900;line-height:1.12;white-space:nowrap;
+    font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  #turnHudLabel{display:block;font-size:15.5px;font-weight:800;line-height:1.3;white-space:nowrap}
+  #turnHudBeep{display:flex;align-items:center;gap:5px;margin-top:6px;padding-top:6px;
+    border-top:1px solid rgba(255,255,255,.22);font-size:12.5px;font-weight:800;white-space:nowrap}
+  #turnHudBeep svg{width:16px;height:16px;flex:none}
+  #turnHud.off #turnHudBeep{opacity:.55}
+  #turnHud.warn{background:#9a5b00;border-color:#ffb020;animation:turnPulseAmber 1.6s infinite}
+  #turnHud.urgent{background:#b3261e;border-color:#ff8a80;animation:turnPulseRed .8s infinite}
+  #turnHud.warn #turnHudArrow,#turnHud.urgent #turnHudArrow{color:#fff}
+  @keyframes turnPulseAmber{50%{box-shadow:0 0 0 9px rgba(255,176,32,.34),var(--shadow)}}
+  @keyframes turnPulseRed{50%{box-shadow:0 0 0 10px rgba(229,72,77,.42),var(--shadow)}}
+  @media (prefers-reduced-motion:reduce){
+    #turnHud.warn,#turnHud.urgent,#bannerArrow.urgent{animation:none}
+  }
   #bannerDist{font-size:clamp(30px,7vw,42px);font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
   #bannerRoad{font-size:clamp(17px,4.4vw,22px);font-weight:700;line-height:1.35;margin-top:3px}
   #bannerNext{font-size:13.5px;opacity:.85;margin-top:4px;line-height:1.4}
@@ -235,7 +261,7 @@
     .zoom-btn{height:40px}#zoomAutoBtn{height:38px}
   }
   /* map tools: 2D/3D + traffic signals, resume-follow pill */
-  #mapTools{position:fixed;z-index:31;right:12px;top:50%;transform:translateY(-50%);
+  #mapTools{position:fixed;z-index:31;right:12px;top:47%;transform:translateY(-50%);
     display:flex;flex-direction:column;gap:10px}
   .tool-btn{width:58px;min-height:58px;border-radius:16px;background:var(--panel);
     border:1.5px solid var(--line);box-shadow:var(--shadow);color:var(--ink2);
@@ -290,9 +316,11 @@
   #gaugeNav{display:none;align-items:center;gap:14px;width:min(560px,100%);
     margin:12px auto 0;background:var(--sign);color:#fff;border-radius:18px;padding:11px 16px}
   body.navigating #gaugeNav{display:flex}
-  #gaugeArrow{flex:none;width:46px;height:46px;border:2px solid rgba(255,255,255,.55);
-    border-radius:12px;display:grid;place-items:center}
-  #gaugeArrow svg{width:30px;height:30px}
+  #gaugeArrow{flex:none;width:58px;height:58px;border:2.5px solid rgba(255,255,255,.55);
+    border-radius:14px;display:grid;place-items:center}
+  #gaugeArrow svg{width:40px;height:40px}
+  #gaugeNav.warn{background:#9a5b00}
+  #gaugeNav.urgent{background:#b3261e}
   #gaugeNavDist{font-size:24px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
   #gaugeNavRoad{font-size:15px;font-weight:700;line-height:1.35}
   #gaugeEta{margin-left:auto;text-align:right;font-size:13px;font-weight:700;opacity:.92;
@@ -362,23 +390,47 @@
     background:var(--panel2);color:var(--ink2);font-size:15px;line-height:1.7}
   @media (max-width:640px){
     #panel{top:10px;left:10px;width:calc(100vw - 20px);max-height:calc(100dvh - 60px - var(--bottom-pad))}
-    #banner{top:10px;left:10px;right:10px;padding:13px 16px 12px;gap:14px}
-    #bannerArrow{width:62px;height:62px}#bannerArrow svg{width:38px;height:38px}
+    #banner{top:10px;left:10px;right:10px;padding:12px 14px;gap:13px}
+    #bannerArrow{width:80px;height:80px}#bannerArrow svg{width:52px;height:52px}
+    #turnHud{right:10px;bottom:calc(122px + var(--bottom-pad));width:160px;padding:9px 10px 7px}
+    #turnHudArrow{width:58px;height:58px}#turnHudArrow svg{width:54px;height:54px}
+    #turnHudDist{font-size:19px}#turnHudLabel{font-size:15px}
     #speedCluster{left:10px;bottom:calc(122px + var(--bottom-pad));gap:8px}
     #speedo{width:76px;height:76px}
     #speedNum{font-size:28px}
     #limitSign{width:64px;height:64px;border-width:7px;font-size:26px}
     #resumeBtn{left:auto;right:10px;transform:none}
     #etaTime{font-size:20px}
-    .tool-btn{width:54px;min-height:54px}
-    #orientBtn{width:72px}
+    /* compact right tool column so it clears both banner and turn HUD
+       at phone viewport heights (Safari toolbars included) */
+    #mapTools{top:43%;gap:6px}
+    .tool-btn{width:52px;min-height:48px;padding:4px 2px}
+    #orientBtn{width:68px}
     #orientBtn b{font-size:13px}
-    #pitchBox{width:54px}
-    #pitchSlider{height:76px}
+    #orientBtn svg{width:18px;height:18px}
+    #pitchBox{width:52px;padding:6px 2px 5px}
+    #pitchSlider{height:44px}
     #cameraAlert{left:10px;bottom:calc(210px + var(--bottom-pad))}
-    #resumeBtn{bottom:calc(126px + var(--bottom-pad))}
+    /* resume pill sits above the turn HUD so neither covers the other */
+    #resumeBtn{bottom:calc(238px + var(--bottom-pad));z-index:33}
     .nav-btn{width:48px;height:52px}
     #endBtn{padding:0 14px}
+  }
+  /* short screens: compact the right tool column so it clears the turn HUD */
+  @media (max-height:680px){
+    #mapTools{top:43%;gap:5px}
+    .tool-btn{min-height:46px}
+    #pitchSlider{height:32px}
+    #turnHud{width:152px}
+    #turnHudArrow{width:52px;height:52px}#turnHudArrow svg{width:48px;height:48px}
+    #turnHudDist{font-size:18px}
+  }
+  @media (orientation:landscape) and (max-height:520px){
+    #pitchBox{display:none}
+    #mapTools{top:42%;gap:6px}
+    .tool-btn{min-height:48px;width:52px}
+    #turnHud{bottom:calc(112px + var(--bottom-pad))}
+    #bannerArrow{width:72px;height:72px}#bannerArrow svg{width:46px;height:46px}
   }
 </style>
 </head>
@@ -466,6 +518,11 @@
       <button type="button" class="chip toggle" id="cameraTogglePanel" aria-pressed="true">測速照相：開</button>
       <p id="cameraStatus">規劃路線後會查詢沿途測速照相位置，導航中接近時提醒。資料來自 OpenStreetMap，可能缺漏或已移除，不能保證全部都有，請依速限行駛。</p>
     </div>
+
+    <div class="signal-row">
+      <button type="button" class="chip toggle" id="beepTogglePanel" aria-pressed="true">轉彎警示音：開</button>
+      <p style="font-size:13px;line-height:1.6;color:var(--ink2);margin:2px 0 0">接近轉彎時，右下角大箭頭會先變橘、再變紅脈動，靠近時嗶聲越來越密；起始距離依車速調整（市區約 500 公尺、下交流道約 2 公里前，速度越快越早）。導航中點右下角箭頭面板也可開關，設定會記住。</p>
+    </div>
     <p id="limitNote" style="font-size:13px;line-height:1.6;color:var(--ink2);margin:10px 2px 0">
       導航中會依目前位置查詢路段速限，與車速並排顯示，超速時變色提醒。速限資料來自 OpenStreetMap，可能缺漏或不準，請以路邊標誌為準；查不到時顯示「速限未知」。</p>
 
@@ -504,7 +561,7 @@
         <li><b>地圖操作：</b>導航中可單指拖曳、雙指縮放／旋轉地圖。一滑動就會暫停自動跟隨，地圖不會被搶回去；點「回到目前位置」才會繼續跟隨你的位置。</li>
         <li><b>2D／3D 與視角遠近：</b>開始導航預設用 3D 遠景透視，視角遠近會依車速自動調整（速度越快看得越遠）；右側按鈕可切換 2D／3D，3D 時右側滑桿可調視角高低。左側「視角」＋／－可手動放大／縮小，調整後會停在手動視角、不會被車速自動調整蓋掉，點「自動」切回依車速調整。建築是否立體顯示取決於地圖資料，部分地區可能只有平面建築輪廓。</li>
         <li><b>地圖朝向：</b>右側「地圖朝向」按鈕可切換「朝北」（地圖不旋轉、北邊朝上，行進方向依實際方向顯示）與「朝行進方向」（地圖跟著行進方向旋轉，行進方向永遠朝上），2D 與 3D 都適用，選擇會記住。按鈕上的紅色指針指向北邊。手動拖曳地圖時仍會暫停跟隨，點「回到目前位置」後依所選朝向繼續跟隨。</li>
-        <li><b>轉向與下交流道提醒：</b>依目前車速調整提前距離，速度越快越早提醒。下交流道／出口會在約 2 公里、1 公里、500 公尺與接近出口時各提醒一次（車速高時再提前）；一般轉向至少在 300 公尺與接近路口時各提醒一次，同一段不會重複播報。</li>
+        <li><b>轉向與下交流道提醒：</b>依目前車速調整提前距離，速度越快越早提醒。下交流道／出口會在約 2 公里、1 公里、500 公尺與接近出口時各提醒一次（車速高時再提前）；一般轉向至少在 300 公尺與接近路口時各提醒一次，同一段不會重複播報。導航畫面右下角有加大轉彎箭頭＋距離，接近轉彎時先變橘、再變紅脈動，靠近時嗶聲間隔越來越密（市區約 500 公尺前開始變色、下交流道約 2 公里前，車速越快越早；嗶聲在更靠近時才加入）。語音播報時嗶聲會暫停、停車等紅燈時不嗶；點右下角箭頭面板或規劃頁「轉彎警示音」可開關，設定會記住。模擬行駛也會觸發，可先試聽。</li>
         <li><b>紅綠燈：</b>標示 OpenStreetMap 記錄的、位於路線上的紅綠燈<b>位置</b>（只顯示路線走廊內的，旁邊巷道與平行道路的不顯示），可開關顯示；沒有即時燈號（現在是紅燈或綠燈）與倒數秒數資料，請依現場號誌行駛。查詢先查前方約 1 公里並立即顯示，再背景分段補齊，導航移動時滾動更新；同一路線重開會先顯示快取再背景更新。查詢逾時或失敗會顯示原因並可點「重新查詢紅綠燈」重試，不影響導航。</li>
         <li>開車時請勿操作手機，先設定好目的地再出發，或請乘客協助。</li>
       </ul>
@@ -538,6 +595,20 @@
       <span id="limitCap">速限未知</span>
     </div>
   </div>
+  <button type="button" id="turnHud" aria-pressed="true"
+    aria-label="下一個轉彎大箭頭。點按開關轉彎警示音，目前開啟" title="下一個轉彎（點按開關警示音）">
+    <span class="turnHud-main">
+      <span id="turnHudArrow" aria-hidden="true"></span>
+      <span>
+        <span id="turnHudDist">—</span>
+        <span id="turnHudLabel">準備出發</span>
+      </span>
+    </span>
+    <span id="turnHudBeep">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <span id="turnHudBeepText">警示音：開</span>
+    </span>
+  </button>
   <div id="zoomBox" role="group" aria-label="導航視角遠近">
     <span class="zoom-cap">視角</span>
     <button type="button" class="zoom-btn" id="zoomInBtn"
@@ -709,6 +780,8 @@ var S={
   gaugeOpen:false, gaugeOffset:0, gaugeMax:0, gaugeDistM:0,
   gaugeLastPos:null, gaugeDispKmh:0, gaugeArcKey:"",
   deferredOverlays:null, followBaseZoom:null,
+  beepOn:true, audioCtx:null, beepTimer:null, turnAlert:null, turnAlertKey:"",
+  speechBusyUntil:0,
   zoomMode:"auto", manualZoom:null, zoomBoxKey:"",
   lastFollowCenter:null, lastFollowBearing:null, lastFollowZoom:null
 };
@@ -801,11 +874,23 @@ function stepText(step,isFirst){
 function arrowSVG(step,size){
   var m=(step&&step.maneuver)||{},mod=m.modifier||"straight";
   if(m.type==="arrive")
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21s-6.5-5.6-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.6" r="2.3" fill="currentColor" stroke="none"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 21s-6.5-5.6-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.6" r="2.3" fill="currentColor" stroke="none"/></svg>';
   if(mod==="uturn")
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V10a5 5 0 0 1 10 0v1"/><path d="M13.5 7.5L17 11l3.5-3.5"/></svg>';
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V10a5 5 0 0 1 10 0v1"/><path d="M13.5 7.5L17 11l3.5-3.5"/></svg>';
   var ang=MOD_ANG[mod]!=null?MOD_ANG[mod]:0;
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate('+ang+'deg)"><path d="M12 20V5"/><path d="M6 10.5L12 4.5l6 6"/></svg>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate('+ang+'deg)"><path d="M12 20V5"/><path d="M6 10.5L12 4.5l6 6"/></svg>';
+}
+function turnShortLabel(step){
+  var m=(step&&step.maneuver)||{},mod=m.modifier||"straight";
+  if(m.type==="depart")return "出發";
+  if(m.type==="arrive")return "目的地";
+  if(m.type==="off ramp")return "下交流道";
+  if(m.type==="on ramp")return "上交流道";
+  if(m.type==="roundabout"||m.type==="rotary")return "圓環第 "+(m.exit||1)+" 出口";
+  if(m.type==="exit roundabout"||m.type==="exit rotary")return "離開圓環";
+  if(m.type==="merge")return "匯入車流";
+  if(m.type==="fork")return mod.indexOf("left")>=0?"靠左走":"靠右走";
+  return MOD[mod]||"轉彎";
 }
 
 /* ---------------- map mounting ---------------- */
@@ -3286,6 +3371,8 @@ function speak(text){
       if(!fallback&&/^zh/i.test(voices[i].lang))fallback=voices[i];
     }
     if(chosen||fallback){u.voice=chosen||fallback;u.lang=u.voice.lang}
+    /* reserve the audio channel so turn beeps never talk over the voice */
+    S.speechBusyUntil=Date.now()+Math.min(8000,700+String(text).length*230);
     window.speechSynthesis.speak(u);
   }catch(e){}
 }
@@ -3370,6 +3457,7 @@ function updateNavUI(pos,info){
     S.arrowKey=arrowKey;
     $("bannerArrow").innerHTML=arrowSVG(info.step);
     $("gaugeArrow").innerHTML=arrowSVG(info.step);
+    $("turnHudArrow").innerHTML=arrowSVG(info.step);
     var tag=$("bannerTag");
     tag.textContent=kind==="exit"?"下交流道／出口":kind==="ramp"?"匝道／匯入":"";
     tag.classList.toggle("show",kind!=="turn");
@@ -3380,6 +3468,8 @@ function updateNavUI(pos,info){
     $("banner").classList.toggle("exit-soon",bannerKey.slice(-1)==="1");
   }
   setText("bannerDist",S.arrived?"到達":fmtDist(info.distTo));
+  setText("turnHudDist",S.arrived?"到達":fmtDist(info.distTo));
+  setText("turnHudLabel",S.arrived?"目的地":turnShortLabel(info.step));
   setText("bannerRoad",stepText(info.step));
   var after=r.steps[info.idx+1];
   setText("bannerNext",after?("接著："+stepText(after)):"");
@@ -3398,6 +3488,7 @@ function updateNavUI(pos,info){
   var kmh=pos&&pos.speed!=null?Math.max(0,Math.round(pos.speed*3.6+S.gaugeOffset)):0;
   setText("speedNum",String(kmh));
   updateSpeedLimitUI(kmh);
+  updateTurnAlert(info,pos&&pos.speed!=null?pos.speed*3.6:S.lastSpeedKmh);
   return info;
 }
 function announceThresholds(kind,kmh){
@@ -3437,6 +3528,134 @@ function announceCheck(info,pos){
   }
   if(info.distTo<=(kind==="exit"?300:100))speakNow(msg);
   else speak(msg);
+}
+
+/* ----- progressive turn alert: big-arrow colour/pulse + beeps -----
+   Visual alert starts at a speed-based lead distance (city turn ~500 m,
+   faster roads earlier; freeway exit ~2 km, earlier when faster, matching
+   the voice lead times). Beeps join only in the last stretch so they stay
+   a cue, not background noise: interval shrinks and pitch rises as the
+   maneuver nears. Beeps pause while the voice is speaking and while the
+   car is stopped (e.g. waiting at a light before the turn). */
+var BEEP_KEY="kai-che-dao-hang:turnBeep";
+function loadBeepSetting(){
+  try{S.beepOn=window.localStorage.getItem(BEEP_KEY)!=="0"}catch(e){S.beepOn=true}
+}
+function updateBeepUI(){
+  var panel=$("beepTogglePanel"),hud=$("turnHud");
+  if(panel){
+    panel.textContent="轉彎警示音："+(S.beepOn?"開":"關");
+    panel.setAttribute("aria-pressed",S.beepOn?"true":"false");
+  }
+  if(hud){
+    hud.classList.toggle("off",!S.beepOn);
+    hud.setAttribute("aria-pressed",S.beepOn?"true":"false");
+    hud.setAttribute("aria-label","下一個轉彎大箭頭。點按開關轉彎警示音，目前"+
+      (S.beepOn?"開啟":"關閉"));
+    setText("turnHudBeepText","警示音："+(S.beepOn?"開":"關"));
+  }
+}
+function ensureAudio(){
+  try{
+    if(!S.audioCtx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return null;
+      S.audioCtx=new AC();
+    }
+    if(S.audioCtx.state==="suspended")S.audioCtx.resume();
+    return S.audioCtx;
+  }catch(e){return null}
+}
+function playBeep(freq,gainVal,dur){
+  var ctx=ensureAudio();if(!ctx)return;
+  try{
+    var t=ctx.currentTime,osc=ctx.createOscillator(),g=ctx.createGain();
+    osc.type="sine";osc.frequency.value=freq;
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001,gainVal),t+0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    osc.connect(g);g.connect(ctx.destination);
+    osc.start(t);osc.stop(t+dur+0.05);
+  }catch(e){}
+}
+function turnAlertInfo(info,kmh){
+  var m=(info.step&&info.step.maneuver)||{},kind=stepKind(info.step);
+  var v=Math.max(0,kmh||0)/3.6; // m/s
+  function clamp(x,lo,hi){return Math.max(lo,Math.min(hi,x))}
+  var start,beepStart,urgentDist;
+  if(kind==="exit"){
+    start=clamp(Math.max(2000,v*65),2000,3000);
+    beepStart=clamp(Math.max(500,v*18),500,900);
+    urgentDist=600;
+  }else if(kind==="ramp"){
+    start=clamp(Math.max(1000,v*35),1000,1800);
+    beepStart=clamp(Math.max(300,v*14),300,650);
+    urgentDist=350;
+  }else{
+    start=clamp(Math.max(500,v*30),500,1200);
+    beepStart=clamp(Math.max(200,v*12),200,450);
+    urgentDist=Math.max(120,start*0.35);
+  }
+  var noAlert=m.type==="depart"||m.type==="arrive"||
+    ((m.modifier||"straight")==="straight"&&kind==="turn");
+  var level=0;
+  if(!noAlert&&info.distTo<=start)level=info.distTo<=urgentDist?2:1;
+  return {level:level,kind:kind,start:start,beepStart:beepStart,
+    distTo:info.distTo,kmh:Math.max(0,kmh||0),idx:info.idx};
+}
+function applyTurnAlertClass(level){
+  var key=String(level);
+  if(S.turnAlertKey===key)return;
+  S.turnAlertKey=key;
+  ["turnHud","bannerArrow","gaugeNav"].forEach(function(id){
+    var el=$(id);if(!el)return;
+    el.classList.toggle("warn",level===1);
+    el.classList.toggle("urgent",level===2);
+  });
+}
+function updateTurnAlert(info,kmh){
+  if(!S.navigating||S.arrived||!info){
+    S.turnAlert=null;applyTurnAlertClass(0);stopBeepTimer();return;
+  }
+  S.turnAlert=turnAlertInfo(info,kmh);
+  applyTurnAlertClass(S.turnAlert.level);
+  ensureBeepTimer();
+}
+function beepWanted(){
+  var a=S.turnAlert;
+  return !!(S.navigating&&!S.arrived&&S.beepOn&&a&&a.level>0&&
+    a.distTo<=a.beepStart&&a.kmh>=6);
+}
+function stopBeepTimer(){
+  if(S.beepTimer){clearTimeout(S.beepTimer);S.beepTimer=null}
+}
+function ensureBeepTimer(){
+  if(!beepWanted()){stopBeepTimer();return}
+  if(S.beepTimer)return;
+  S.beepTimer=setTimeout(beepTick,60);
+}
+function beepTick(){
+  S.beepTimer=null;
+  if(!beepWanted())return;
+  var now=Date.now(),speaking=false;
+  try{speaking="speechSynthesis" in window&&window.speechSynthesis.speaking}catch(e){}
+  if(now<S.speechBusyUntil||(speaking&&now<S.speechBusyUntil+2000)){
+    S.beepTimer=setTimeout(beepTick,450);return; // wait for the voice
+  }
+  var a=S.turnAlert,r=Math.max(0,Math.min(1,a.distTo/a.beepStart));
+  playBeep(760+(1-r)*420+(a.level===2?80:0),0.045+(1-r)*0.05,0.09+(1-r)*0.04);
+  S.beepTimer=setTimeout(beepTick,450+2100*Math.pow(r,1.4));
+}
+function toggleBeep(){
+  S.beepOn=!S.beepOn;
+  try{window.localStorage.setItem(BEEP_KEY,S.beepOn?"1":"0")}catch(e){}
+  updateBeepUI();
+  if(S.beepOn){
+    ensureAudio(); /* inside the tap, so iOS allows sound */
+    playBeep(880,0.06,0.1);
+    ensureBeepTimer();
+  }else stopBeepTimer();
+  toast(S.beepOn?"轉彎警示音：開":"轉彎警示音：關");
 }
 function mercator(p,zoom){
   var size=512*Math.pow(2,zoom);
@@ -3579,6 +3798,7 @@ function processPosition(pos,isSim){
 
   var info=nextStepInfo(S.progress);
   announceCheck(info,pos); // safety first, never throttled
+  updateTurnAlert(info,pos.speed!=null?pos.speed*3.6:S.lastSpeedKmh);
   updateCameraAlert();
   var nowMs=Date.now();
   if(nowMs-S.lastUiAt>=180||S.arrowKey.split("|")[0]!==String(info.idx)){
@@ -3614,6 +3834,7 @@ function processPosition(pos,isSim){
   }else S.offRouteCount=0;
 }
 function reroute(pos){
+  S.turnAlert=null;applyTurnAlertClass(0);stopBeepTimer();
   toast("偏離路線，重新規劃中…");
   speakNow("偏離路線，正在重新規劃");
   fetchRoutes({lat:pos.lat,lng:pos.lng},S.dest).then(function(routes){
@@ -3655,6 +3876,9 @@ function enterNav(simulate){
   S.progress=0;S.announced={};S.offRouteCount=0;S.follow=true;
   S.smoothHeading=null;S.lastNavPos=null;S.lastDoneShown=-1;
   S.arrowKey="";S.bannerKey="";S.puckKey="";S.uiCache={};S.lastUiAt=0;
+  S.turnAlert=null;S.turnAlertKey="";stopBeepTimer();applyTurnAlertClass(0);
+  updateBeepUI();
+  if(S.beepOn)ensureAudio(); /* start/sim tap unlocks WebAudio on iOS */
   S.followBaseZoom=null;S.lastFollowCenter=null;S.dragging=false;
   S.zoomMode="auto";S.manualZoom=null;S.zoomBoxKey="";
   S.pausedThisGesture=false;S.limitPendingPos=null;S.deferredOverlays=null;
@@ -3719,6 +3943,7 @@ function enterNav(simulate){
 function exitNav(){
   if(S.gaugeOpen)closeGauge();
   S.navigating=false;S.simulating=false;
+  S.turnAlert=null;applyTurnAlertClass(0);stopBeepTimer();
   cancelGestureFlush();
   if(S.simTimer)clearInterval(S.simTimer);
   document.body.classList.remove("navigating","simulating","paused","view3d");
@@ -3970,6 +4195,8 @@ $("signalTogglePanel").onclick=function(){setShowSignals(!S.showSignals)};
 $("signalRetryBtn").onclick=function(){retrySignals()};
 $("cameraBtn").onclick=function(){setShowCameras(!S.showCameras)};
 $("cameraTogglePanel").onclick=function(){setShowCameras(!S.showCameras)};
+$("turnHud").onclick=toggleBeep;
+$("beepTogglePanel").onclick=toggleBeep;
 $("simSpeedBtn").onclick=function(){
   S.simSpeedMul=S.simSpeedMul>=8?1:S.simSpeedMul*2;
   $("simSpeedBtn").textContent=S.simSpeedMul+"×";
@@ -4069,6 +4296,8 @@ if("speechSynthesis" in window){
 
 /* initial map: Taipei */
 loadOrientMode();
+loadBeepSetting();
+updateBeepUI();
 buildGaugeDial();
 loadGaugeOffset();
 mountMap({lat:25.0478,lng:121.5319},12,[],null,0);
