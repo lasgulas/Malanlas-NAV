@@ -589,6 +589,22 @@
         可到 iPhone「設定 → 輔助使用 → 語音內容 → 聲音」下載其他中文語音，下載後回到這裡重新選擇。</p>
     </details>
 
+    <details class="notes" id="googleKeySettings">
+      <summary>Google 地點搜尋金鑰（只存這支手機）</summary>
+      <p style="font-size:13.5px;line-height:1.7;color:var(--ink2);margin:9px 2px 2px">
+        貼上你的 Google Maps Demo Key 後，搜尋會多一個 Google 引擎，補 OpenStreetMap 查不到的工廠、公司。
+        金鑰只存在這支手機的瀏覽器裡，不會上傳、也不在公開頁面上。每天免費 100 次，用完當天自動退回原本的搜尋。</p>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <input id="googleKeyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+          placeholder="貼上 Demo Key" aria-label="Google Maps Demo Key"
+          style="flex:1;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid var(--line);
+                 background:var(--panel2);color:var(--ink);font:inherit;font-size:15px;padding:8px 10px">
+        <button class="btn btn-ghost" id="googleKeySaveBtn" style="flex:none;min-height:48px">儲存</button>
+        <button class="btn btn-ghost" id="googleKeyClearBtn" style="flex:none;min-height:48px">清除</button>
+      </div>
+      <p id="googleKeyStatus" style="font-size:13.5px;line-height:1.7;color:var(--ink2);margin:9px 2px 2px"></p>
+    </details>
+
     <details class="notes">
       <summary>即時定位與語音說明（試用版）</summary>
       <ul>
@@ -2640,6 +2656,52 @@ function photonSearch(q,signal){
     }).filter(Boolean);
   });
 }
+var GOOGLE_KEY_LS="kai-che-dao-hang:googleKey";
+function googleKey(){
+  try{return (window.localStorage.getItem(GOOGLE_KEY_LS)||"").trim()}catch(e){return ""}
+}
+/* Google Places (New) text search with the user's own Demo Key, kept
+   only in this phone's localStorage. Runs only when OSM found nothing
+   exact, so the 100/day free quota is spent on real misses. Any
+   failure (no key, quota, network) resolves empty and search falls
+   back to the OSM results. */
+function googleSearch(q,signal){
+  var key=googleKey();
+  if(!key)return Promise.resolve([]);
+  var ctl=("AbortController" in window)?new AbortController():null;
+  var timer=null;
+  if(ctl){
+    timer=setTimeout(function(){try{ctl.abort()}catch(e){}},8000);
+    if(signal&&signal.addEventListener)
+      signal.addEventListener("abort",function(){try{ctl.abort()}catch(e){}});
+  }
+  var body={textQuery:q,languageCode:"zh-TW",regionCode:"TW",pageSize:6};
+  if(S.gps)body.locationBias={circle:{center:{latitude:S.gps.lat,longitude:S.gps.lng},radius:30000}};
+  return fetch("https://places.googleapis.com/v1/places:searchText",{
+    method:"POST",
+    signal:ctl?ctl.signal:undefined,
+    headers:{"Content-Type":"application/json","X-Goog-Api-Key":key,
+      "X-Goog-FieldMask":"places.displayName,places.formattedAddress,places.location"},
+    body:JSON.stringify(body)
+  }).then(function(r){
+    if(timer)clearTimeout(timer);
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return r.json();
+  }).then(function(data){
+    return ((data&&data.places)||[]).map(function(pl){
+      var loc=pl.location||{};
+      var label=(pl.displayName&&pl.displayName.text)||"";
+      if(!label||!isFinite(loc.latitude)||!isFinite(loc.longitude))return null;
+      return {lat:loc.latitude,lng:loc.longitude,label:label,
+        full:pl.formattedAddress?label+", "+pl.formattedAddress:label,
+        approx:false,importance:0.5,source:"google"};
+    }).filter(Boolean);
+  }).catch(function(e){
+    if(timer)clearTimeout(timer);
+    if(signal&&signal.aborted)throw new Error("abort");
+    return [];
+  });
+}
 function rankPlaces(items,q,an){
   var coreN=normTW(an.coreStripped),seen={},out=[];
   items.forEach(function(it){
@@ -2708,6 +2770,8 @@ function searchPlacesSmart(q,signal){
        variant chain as soon as an exact match turns up */
     var photonP=collect(photonSearch(an.coreStripped||q,signal))
       .then(function(){},function(e){if(e&&e.message==="abort")throw e});
+    var googleP=collect(googleSearch(q,signal))
+      .then(function(){},function(e){if(e&&e.message==="abort")throw e});
     var chain=Promise.resolve();
     variants.forEach(function(v){
       chain=chain.then(function(){
@@ -2716,7 +2780,7 @@ function searchPlacesSmart(q,signal){
         return collect(nominatimSearch(v.q,signal),v.approx);
       });
     });
-    return Promise.all([photonP,chain]).then(function(){
+    return Promise.all([photonP,googleP,chain]).then(function(){
       if(!collected.length&&failures>=requests)
         throw userHintError("連不上地點搜尋服務，請檢查網路後再試一次。");
       return rankPlaces(collected,q,an);
@@ -4568,6 +4632,29 @@ $("voiceSelect").addEventListener("change",function(){
   S.voiceURI=this.value;
   speakNow("你好，這是導航語音試聽，前方三百公尺右轉。");
 });
+function updateGoogleKeyStatus(){
+  var st=$("googleKeyStatus");if(!st)return;
+  st.textContent=googleKey()
+    ?"已儲存金鑰：搜尋找不到時會自動用 Google 補查（每天免費 100 次）。"
+    :"尚未儲存金鑰：目前只用 OpenStreetMap 搜尋。";
+}
+if($("googleKeySaveBtn")){
+  $("googleKeySaveBtn").onclick=function(){
+    var v=($("googleKeyInput").value||"").trim();
+    if(!v){toast("先貼上金鑰再按儲存");return}
+    try{window.localStorage.setItem(GOOGLE_KEY_LS,v)}catch(e){}
+    $("googleKeyInput").value="";
+    updateGoogleKeyStatus();
+    toast("Google 金鑰已存到這支手機");
+  };
+  $("googleKeyClearBtn").onclick=function(){
+    try{window.localStorage.removeItem(GOOGLE_KEY_LS)}catch(e){}
+    $("googleKeyInput").value="";
+    updateGoogleKeyStatus();
+    toast("Google 金鑰已清除");
+  };
+  updateGoogleKeyStatus();
+}
 $("voiceTestBtn").onclick=function(){
   S.voiceURI=$("voiceSelect").value;
   speakNow("你好，這是導航語音試聽，前方三百公尺右轉。");
